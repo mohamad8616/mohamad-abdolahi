@@ -57,13 +57,60 @@ cd mohamad-abdolahi-nextAuth
 pnpm install
 ```
 
-4. Run the development server:
+4. Create a `.env` file with the required variables (see below), then apply the
+   schema and seed the starting content:
+
+```bash
+pnpm db:migrate   # prisma migrate dev
+pnpm db:seed      # content blocks, projects, skills, experiences, links
+```
+
+5. Create the admin account. Public sign-up is disabled, so this is the only way
+   to get in:
+
+```bash
+npx auth@latest create-admin \
+  --email you@example.com \
+  --name "Your Name" \
+  --role admin \
+  --password "a-long-real-password"
+```
+
+6. Run the development server:
 
 ```bash
 pnpm dev
 ```
 
-5. Open [http://localhost:3000](http://localhost:3000) in your browser to see the result.
+7. Open [http://localhost:3000](http://localhost:3000) for the site, and
+   [http://localhost:3000/admin](http://localhost:3000/admin) for the dashboard.
+
+### Required environment variables
+
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL connection string |
+| `BETTER_AUTH_SECRET` | Signing secret for session cookies (falls back to `AUTH_SECRET`) |
+| `BETTER_AUTH_URL` | `http://localhost:3000` locally, the real origin in production |
+| `BLOB_READ_WRITE_TOKEN` | Vercel Blob token, required for photo uploads only |
+
+Photo uploads stay disabled until a real `BLOB_READ_WRITE_TOKEN` is set; the
+placeholder value is rejected with an explanatory error rather than failing
+deep inside the upload call.
+
+### Admin workflow
+
+- **Content** — every editable string on the public pages, grouped by page and
+  section. Fields come from `src/server/content/registry.ts`; add a field there
+  and it appears in the form, in the seed, and in the offline fallback.
+- **Projects** — full CRUD with slug, technologies, links, gallery and
+  publish/featured flags, plus drag-free reordering.
+- **Media** — uploads to Vercel Blob, with a delete that refuses to remove an
+  image still referenced by a project or content block.
+- **Collections** — skills, experiences, offer cards and social links.
+
+A database outage never takes the public site down: pages fall back to the
+bundled defaults in `prisma/seed-data.ts` after a 3 second timeout.
 
 ## 📁 Project Structure
 
