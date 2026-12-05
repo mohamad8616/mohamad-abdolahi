@@ -1,0 +1,168 @@
+import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
+import { put, del } from "@vercel/blob";
+import { getAdminSession } from "@/server/require-admin";
+import { prisma } from "@/server/prisma";
+import { unauthorized, badRequest, notFound, serverError } from "@/server/api";
+
+/**
+ * Media library backed by Vercel Blob.
+ *
+ * Auth is checked before the body is read: an anonymous request must not be
+ * able to write to the blob store, even a rejected one.
+ */
+
+const ALLOWED_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/avif",
+  "image/svg+xml",
+];
+
+const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
+
+/** Keep folder names safe to embed in a blob pathname. */
+function sanitizeFolder(raw: string): string {
+  const cleaned = raw.replace(/[^a-z0-9-_]/gi, "").slice(0, 40);
+  return cleaned || "misc";
+}
+
+/** Strip directory components and anything that could escape the folder. */
+function sanitizeFilename(raw: string): string {
+  const base = raw.split(/[\\/]/).pop() ?? "file";
+  const cleaned = base.replace(/[^\w.-]/g, "_").slice(0, 120);
+  return cleaned || "file";
+}
+
+export async function GET() {
+  const session = await getAdminSession();
+  if (!session) return unauthorized();
+
+  try {
+    const media = await prisma.media.findMany({
+      orderBy: { createdAt: "desc" },
+    });
+    return NextResponse.json({ data: media });
+  } catch (error) {
+    console.error("[media] list failed:", error);
+    return serverError("Could not load media");
+  }
+}
+
+export async function POST(request: Request) {
+  const session = await getAdminSession();
+  if (!session) return unauthorized();
+
+  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    return serverError(
+      "BLOB_READ_WRITE_TOKEN is not set. Add it to .env before uploading.",
+    );
+  }
+
+  let form: FormData;
+  try {
+    form = await request.formData();
+  } catch {
+    return badRequest("Expected multipart/form-data");
+  }
+
+  const file = form.get("file");
+  if (!(file instanceof File)) {
+    return badRequest("Missing file", "NO_FILE");
+  }
+
+  if (!ALLOWED_TYPES.includes(file.type)) {
+    return badRequest(
+      `Unsupported type "${file.type}". Allowed: ${ALLOWED_TYPES.join(", ")}`,
+      "UNSUPPORTED_TYPE",
+    );
+  }
+
+  if (file.size > MAX_BYTES) {
+    return badRequest("File is larger than 5 MB", "FILE_TOO_LARGE");
+  }
+
+  if (file.size === 0) {
+    return badRequest("File is empty", "EMPTY_FILE");
+  }
+
+  const folder = sanitizeFolder(String(form.get("folder") ?? "misc"));
+  const alt = String(form.get("alt") ?? "").trim().slice(0, 200) || null;
+
+  try {
+    const blob = await put(
+      `${folder}/${sanitizeFilename(file.name)}`,
+      file,
+      {
+        // Portfolio images must be publicly viewable.
+        access: "public",
+        addRandomSuffix: true,
+        contentType: file.type,
+      },
+    );
+
+    const media = await prisma.media.create({
+      data: {
+        url: blob.url,
+        pathname: blob.pathname,
+        filename: file.name,
+        mimeType: file.type,
+        size: file.size,
+        alt,
+        folder,
+      },
+    });
+
+    revalidatePath("/", "layout");
+    return NextResponse.json({ data: media }, { status: 201 });
+  } catch (error) {
+    console.error("[media] upload failed:", error);
+    return serverError("Upload failed");
+  }
+}
+
+export async function DELETE(request: Request) {
+  const session = await getAdminSession();
+  if (!session) return unauthorized();
+
+  const { searchParams } = new URL(request.url);
+  const id = Number(searchParams.get("id"));
+
+  if (!Number.isInteger(id) || id <= 0) {
+    return badRequest("Invalid id", "INVALID_ID");
+  }
+
+  try {
+    const media = await prisma.media.findUnique({ where: { id } });
+    if (!media) return notFound("Media not found");
+
+    // Refuse to delete a blob that is still referenced, otherwise the live
+    // site would show a broken image with no way to tell why.
+    const [inProjects, inBlocks, inGallery] = await Promise.all([
+      prisma.project.count({ where: { img: media.url } }),
+      prisma.contentBlock.count({ where: { value: media.url } }),
+      prisma.projectImage.count({ where: { url: media.url } }),
+    ]);
+
+    if (inProjects + inBlocks + inGallery > 0) {
+      return NextResponse.json(
+        {
+          error: "This image is still used on the site. Remove the reference first.",
+          code: "MEDIA_IN_USE",
+        },
+        { status: 409 },
+      );
+    }
+
+    // Delete the blob first: a leftover DB row is recoverable, a lost blob is not.
+    await del(media.pathname);
+    await prisma.media.delete({ where: { id } });
+
+    revalidatePath("/", "layout");
+    return NextResponse.json({ data: { id } });
+  } catch (error) {
+    console.error("[media] delete failed:", error);
+    return serverError("Delete failed");
+  }
+}
