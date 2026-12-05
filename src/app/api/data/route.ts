@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 
 import prisma from "@/app/lib/prisma";
+import { items as fallbackProjects } from "@/app/lib/data";
+
+// Data comes from the database, so this route must not be cached/prerendered.
+export const dynamic = "force-dynamic";
 
 //FOR CHANGE BIGINT TYPE OF CREATEDAT TO NUMBER
 function serializeBigInt(obj: unknown) {
@@ -26,15 +30,20 @@ export async function GET() {
       count: safeData.length,
     });
   } catch (error) {
+    // Keep the portfolio usable when the database is unavailable
+    // (missing DATABASE_URL, network/cold-start issues, etc.).
     console.error("Database query error:", error);
-    return NextResponse.json(
-      {
-        success: false,
-        error: "Failed to fetch projects",
-        message:
-          process.env.NODE_ENV === "development" ? error.message : undefined,
-      },
-      { status: 500 },
-    );
+
+    const safeData = fallbackProjects.map((project, index) => ({
+      id: index + 1,
+      ...project,
+    }));
+
+    return NextResponse.json({
+      success: true,
+      safeData,
+      count: safeData.length,
+      fallback: true,
+    });
   }
 }
