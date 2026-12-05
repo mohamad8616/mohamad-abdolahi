@@ -1,5 +1,6 @@
 import React from "react";
 import Link from "next/link";
+import { requireAdmin } from "@/server/require-admin";
 import { contentRegistry } from "@/server/content/registry";
 import { prisma } from "@/server/prisma";
 import { withTimeout } from "@/server/with-timeout";
@@ -26,6 +27,10 @@ async function getCounts(): Promise<Record<string, number>> {
 }
 
 export default async function ContentIndexPage() {
+  // Guard in the page as well as the layout: a layout redirect does not stop
+  // this component from streaming.
+  await requireAdmin();
+
   const counts = await getCounts();
 
   return (

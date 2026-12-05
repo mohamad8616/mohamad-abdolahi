@@ -1,5 +1,6 @@
 import React from "react";
 import { notFound } from "next/navigation";
+import { requireAdmin } from "@/server/require-admin";
 import { prisma } from "@/server/prisma";
 import { withTimeout } from "@/server/with-timeout";
 import ProjectForm from "../ProjectForm";
@@ -12,6 +13,10 @@ export default async function EditProjectPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  // Guard in the page as well as the layout: a layout redirect does not stop
+  // this component from streaming.
+  await requireAdmin();
+
   const { id: rawId } = await params;
   const id = Number(rawId);
 

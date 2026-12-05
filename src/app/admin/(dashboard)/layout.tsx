@@ -3,12 +3,16 @@ import { requireAdmin } from "@/server/require-admin";
 import AdminNav from "./AdminNav";
 
 /**
- * Every page in this route group inherits the guard. requireAdmin() validates
- * the session against the database and redirects non-admins, so an
- * unauthorized request never reaches a child page.
+ * Shell for the dashboard.
  *
- * The group exists so /admin/login sits outside this layout — otherwise the
- * guard would redirect the login page to itself in a loop.
+ * requireAdmin() here provides the session for the sidebar and a first line of
+ * defence, but it is NOT sufficient on its own: React renders a layout and its
+ * page concurrently, so a redirect thrown here does not stop the page from
+ * streaming its markup. Every page in this group therefore calls
+ * requireAdmin() itself before reading anything.
+ *
+ * The group also keeps /admin/login outside this layout — otherwise the guard
+ * would redirect the login page to itself in a loop.
  */
 export default async function AdminLayout({
   children,

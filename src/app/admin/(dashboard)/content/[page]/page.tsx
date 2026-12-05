@@ -1,5 +1,6 @@
 import React from "react";
 import { notFound } from "next/navigation";
+import { requireAdmin } from "@/server/require-admin";
 import { getPageDef, getPageDefaults } from "@/server/content/registry";
 import { getPageContent } from "@/server/queries/content";
 import ContentEditor from "./ContentEditor";
@@ -11,6 +12,10 @@ export default async function ContentPage({
 }: {
   params: Promise<{ page: string }>;
 }) {
+  // Guard in the page as well as the layout: a layout redirect does not stop
+  // this component from streaming.
+  await requireAdmin();
+
   const { page } = await params;
   const pageDef = getPageDef(page);
 

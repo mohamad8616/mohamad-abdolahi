@@ -55,6 +55,17 @@ type CollectionName = (typeof COLLECTIONS)[number];
 const isCollection = (name: string): name is CollectionName =>
   (COLLECTIONS as readonly string[]).includes(name);
 
+/**
+ * Lets the per-collection branches bail out to a 400 from inside the IIFE.
+ * Not exported: a route module may only export handlers and route config.
+ */
+class ValidationError extends Error {
+  constructor(public zodError: z.ZodError) {
+    super("Validation failed");
+    this.name = "ValidationError";
+  }
+}
+
 export async function GET(
   _request: Request,
   context: { params: Promise<{ name: string }> },
@@ -133,13 +144,5 @@ export async function POST(
     }
     console.error(`[collections] create ${name} failed:`, error);
     return serverError("Could not create item");
-  }
-}
-
-/** Lets the per-collection branches bail out to a 400 from inside the IIFE. */
-export class ValidationError extends Error {
-  constructor(public zodError: z.ZodError) {
-    super("Validation failed");
-    this.name = "ValidationError";
   }
 }

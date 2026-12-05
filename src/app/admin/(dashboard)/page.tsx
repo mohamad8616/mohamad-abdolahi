@@ -1,5 +1,6 @@
 import React from "react";
 import Link from "next/link";
+import { requireAdmin } from "@/server/require-admin";
 import { prisma } from "@/server/prisma";
 import { withTimeout } from "@/server/with-timeout";
 
@@ -14,6 +15,10 @@ async function countSafely(fn: () => Promise<number>) {
 }
 
 export default async function AdminOverviewPage() {
+  // Guard in the page as well as the layout: a layout redirect does not stop
+  // this component from streaming.
+  await requireAdmin();
+
   const [projects, media, blocks, skills, experiences, offers] =
     await Promise.all([
       countSafely(() => prisma.project.count()),

@@ -1,4 +1,5 @@
 import React from "react";
+import { requireAdmin } from "@/server/require-admin";
 import { prisma } from "@/server/prisma";
 import { withTimeout } from "@/server/with-timeout";
 import ProjectList from "./ProjectList";
@@ -7,6 +8,10 @@ import type { Project } from "@/server/definitions";
 export const dynamic = "force-dynamic";
 
 export default async function ProjectsPage() {
+  // Guard in the page as well as the layout: a layout redirect does not stop
+  // this component from streaming.
+  await requireAdmin();
+
   let projects: Project[] = [];
 
   try {
