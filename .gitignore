@@ -35,11 +35,8 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 .qodo
-<<<<<<< HEAD
 
 /generated/prisma
 
 /.workbuddy-ai
 .workbuddy-ai
-=======
->>>>>>> cc5347abb30878f03edf3a35a6d224a17b151833
