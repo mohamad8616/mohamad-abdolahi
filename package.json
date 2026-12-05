@@ -6,7 +6,9 @@
     "build": "prisma generate && next build",
     "dev": "next dev",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "db:seed": "tsx prisma/seed.ts",
+    "db:migrate": "prisma migrate dev"
   },
   "dependencies": {
     "@emailjs/browser": "^4.4.1",
