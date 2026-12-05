@@ -1,28 +1,72 @@
 import { prisma } from "@/server/prisma";
 import { withTimeout } from "@/server/with-timeout";
-import { items as fallbackProjects } from "../../../prisma/seed-data";import type { Project } from "@/server/definitions";
+import { items as fallbackProjects } from "../../../prisma/seed-data";
+import type { Project, ProjectSeed } from "@/server/definitions";
+
+const LINK_INCLUDE = {
+  links: { orderBy: { sortOrder: "asc" } },
+  images: { orderBy: { sortOrder: "asc" } },
+} as const;
+
+/** The seed file keeps the flat link/github shape; the UI wants a links array. */
+function seedToProject(seed: ProjectSeed, index: number): Project {
+  return {
+    id: index + 1,
+    slug: slugify(seed.title),
+    title: seed.title,
+    desc: seed.desc,
+    img: seed.img,
+    technologies: seed.technologies
+      .split(",")
+      .map((t) => t.trim())
+      .filter(Boolean),
+    featured: false,
+    published: true,
+    sortOrder: index,
+    createdAt: seed.createdAt,
+    links: [
+      { label: "Live Demo", url: seed.link, kind: "demo", sortOrder: 0 },
+      { label: "Source Code", url: seed.github, kind: "repo", sortOrder: 1 },
+    ],
+    images: [],
+  };
+}
+
+export function slugify(input: string): string {
+  return input
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[^\w\s-]/g, "")
+    .trim()
+    .replace(/[\s_-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
 
 /**
  * Server-only data access for projects.
  *
  * The page renders on the server with the data already in hand, so there is
- * no client fetch, no loading gap, and no BigInt-through-JSON hack. The
- * fallback keeps the site usable when the database is unreachable.
+ * no client fetch and no loading gap. The fallback keeps the site usable when
+ * the database is unreachable.
  */
 export async function getProjects(): Promise<Project[]> {
   try {
     const rows = await withTimeout(
-      prisma.project.findMany({ orderBy: { id: "asc" } }),
+      prisma.project.findMany({
+        where: { published: true },
+        orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+        include: LINK_INCLUDE,
+      }),
     );
 
     if (rows.length === 0) {
       throw new Error("No projects returned from the database");
     }
 
-    // Prisma types createdAt as BigInt; the UI works in epoch milliseconds.
+    // The DB column is DateTime; the UI works in epoch milliseconds.
     return rows.map((row) => ({
       ...row,
-      createdAt: Number(row.createdAt),
+      createdAt: row.createdAt.getTime(),
     }));
   } catch (error) {
     console.error(
@@ -30,9 +74,19 @@ export async function getProjects(): Promise<Project[]> {
       error instanceof Error ? error.message : error,
     );
 
-    return fallbackProjects.map((project, index) => ({
-      id: index + 1,
-      ...project,
-    }));
+    return fallbackProjects.map(seedToProject);
   }
+}
+
+/** Admin list: includes unpublished projects. */
+export async function getAllProjects(): Promise<Project[]> {
+  const rows = await prisma.project.findMany({
+    orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+    include: LINK_INCLUDE,
+  });
+
+  return rows.map((row) => ({
+    ...row,
+    createdAt: row.createdAt.getTime(),
+  }));
 }

@@ -47,26 +47,21 @@ export default function ProjectCard({ project }: { project: Project }) {
           {/* Links */}
           <div className="mt-auto flex items-center justify-between border-t pt-4">
             <div className="flex gap-2">
-              {project.link && (
+              {project.links.map((link) => (
                 <a
-                  href={project.link}
+                  key={`${link.kind}-${link.url}`}
+                  href={link.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-sm text-blue-500 hover:text-blue-700"
+                  className={
+                    link.kind === "demo"
+                      ? "text-sm text-blue-500 hover:text-blue-700"
+                      : "text-sm text-gray-500 hover:text-gray-700"
+                  }
                 >
-                  Live Demo
+                  {link.label}
                 </a>
-              )}
-              {project.github && (
-                <a
-                  href={project.github}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-sm text-gray-500 hover:text-gray-700"
-                >
-                  GitHub
-                </a>
-              )}
+              ))}
             </div>
 
             {/* Actions */}

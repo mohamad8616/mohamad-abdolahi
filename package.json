@@ -12,6 +12,8 @@
     "@emailjs/browser": "^4.4.1",
     "@prisma/client": "6.16.2",
     "@tailwindcss/postcss": "^4.1.13",
+    "@vercel/blob": "^2.9.0",
+    "better-auth": "1.7.29",
     "date-fns": "^4.1.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.4",

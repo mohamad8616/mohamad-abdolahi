@@ -35,19 +35,25 @@ const techIcons: Record<string, React.ReactNode> = {
   "framer motion": <SiFramer className="text-pink-400" />,
 };
 
-/** Split the comma-separated `technologies` column into clean labels. */
-export function parseTechnologies(technologies: string): string[] {
-  return technologies
-    .split(",")
-    .map((tech) => tech.trim())
-    .filter(Boolean);
+/**
+ * Normalise a technologies value into clean labels.
+ *
+ * The column is now `String[]`, but seed data and older callers may still
+ * hand over a comma-separated string, so both are accepted.
+ */
+export function parseTechnologies(technologies: string[] | string): string[] {
+  const list = Array.isArray(technologies)
+    ? technologies
+    : technologies.split(",");
+
+  return list.map((tech) => tech.trim()).filter(Boolean);
 }
 
 export default function TechBadges({
   technologies,
   variant = "overlay",
 }: {
-  technologies: string;
+  technologies: string[] | string;
   /** overlay = on top of a project image; light = on a white card. */
   variant?: "overlay" | "light";
 }) {

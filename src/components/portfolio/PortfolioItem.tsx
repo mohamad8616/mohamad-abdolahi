@@ -15,12 +15,15 @@ function formatDate(createdAt: number, pattern: string) {
 }
 
 export default function PortfolioItem({ item }: { item: Project }) {
-  const { title, img, desc, link, createdAt, technologies, github } = item;
+  const { title, img, desc, createdAt, technologies, links } = item;
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  // The current site hides its own live-demo button; encoded as a URL check
-  // because there is no "hide demo" flag on the record yet.
-  const showLiveDemo = !link.includes("coffeedev.ir");
+  const demoLink = links.find((l) => l.kind === "demo");
+  const repoLink = links.find((l) => l.kind === "repo");
+
+  // The site hides its own live-demo button. Kept as a URL check because there
+  // is still no "hide demo" flag on the record.
+  const showLiveDemo = !!demoLink && !demoLink.url.includes("coffeedev.ir");
 
   return (
     <div className="flex h-screen w-screen items-center justify-center">
@@ -66,18 +69,20 @@ export default function PortfolioItem({ item }: { item: Project }) {
                 </p>
               </div>
               <div className="flex flex-wrap gap-4">
-                {showLiveDemo && (
+                {showLiveDemo && demoLink && (
                   <ProjectLink
-                    href={link}
-                    label="Live Demo"
+                    href={demoLink.url}
+                    label={demoLink.label || "Live Demo"}
                     icon={<FaExternalLinkAlt />}
                   />
                 )}
-                <ProjectLink
-                  href={github}
-                  label="Source Code"
-                  icon={<FaGithub />}
-                />
+                {repoLink && (
+                  <ProjectLink
+                    href={repoLink.url}
+                    label={repoLink.label || "Source Code"}
+                    icon={<FaGithub />}
+                  />
+                )}
               </div>
             </div>
 
@@ -153,20 +158,22 @@ export default function PortfolioItem({ item }: { item: Project }) {
                 </p>
 
                 <div className="flex flex-wrap gap-4 pt-4 text-base md:text-lg">
-                  {showLiveDemo && (
+                  {showLiveDemo && demoLink && (
                     <ProjectLink
-                      href={link}
-                      label="Live Demo"
+                      href={demoLink.url}
+                      label={demoLink.label || "Live Demo"}
                       icon={<FaExternalLinkAlt />}
                       variant="gradient"
                     />
                   )}
-                  <ProjectLink
-                    href={github}
-                    label="Source Code"
-                    icon={<FaGithub />}
-                    variant="gradientDark"
-                  />
+                  {repoLink && (
+                    <ProjectLink
+                      href={repoLink.url}
+                      label={repoLink.label || "Source Code"}
+                      icon={<FaGithub />}
+                      variant="gradientDark"
+                    />
+                  )}
                 </div>
               </div>
             </div>
