@@ -37,3 +37,6 @@ next-env.d.ts
 .qodo
 
 /generated/prisma
+
+/.workbuddy-ai
+.workbuddy-ai
