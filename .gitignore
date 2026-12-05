@@ -43,3 +43,6 @@ next-env.d.ts
 
 # stale Next build output
 /.next-stale-*/
+
+# local database dumps taken before migrations
+/backups/

@@ -5,6 +5,16 @@ import type { Experience, ProjectSeed } from "../src/server/definitions";
 
 export const items: ProjectSeed[] = [
   {
+    title: "Ecommece",
+    desc: "A full-stack web application with exellent features, which you see in all websites. You can check product, add to cart and purchase. It has authentication and database and state management like zustand",
+    link: "https://ecommerce-mohamad.vercel.app",
+    img: "/ecommerce-mohamad.png",
+    createdAt: new Date(2026, 1, 2).getTime(),
+    github: "https://github.com/mohamad8616/ecommerce-mohamad",
+    technologies:
+      "Next.js, Better auth, Zustand, Tailwind, Shadcn, React-form-hook",
+  },
+  {
     title: "Next Casablanca Hotel",
     desc: "A full-stack CRUD application built with Next.js, showcasing a modern hotel management system. Features include real-time booking, room management, and an intuitive admin dashboard for effortless content updates. Leverages server-side rendering and API routes for optimal performance and seamless data handling.",
     link: "https://casablanca-hotel.vercel.app",

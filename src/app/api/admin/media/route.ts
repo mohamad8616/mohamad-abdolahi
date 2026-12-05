@@ -54,9 +54,10 @@ export async function POST(request: Request) {
   const session = await getAdminSession();
   if (!session) return unauthorized();
 
-  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+  const blobToken = process.env.BLOB_READ_WRITE_TOKEN;
+  if (!blobToken || blobToken.includes("REPLACE_ME")) {
     return serverError(
-      "BLOB_READ_WRITE_TOKEN is not set. Add it to .env before uploading.",
+      "BLOB_READ_WRITE_TOKEN is not configured. Set a real token from the Vercel dashboard (Storage -> your Blob store) before uploading.",
     );
   }
 
