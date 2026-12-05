@@ -1,35 +1,15 @@
 "use client";
-import React from "react";
+import React, { useRef } from "react";
 import { motion, useScroll, useTransform } from "framer-motion";
-import { Suspense, useEffect, useRef, useState } from "react";
 import PortfolioHire from "./PortfolioHire";
 import PortfolioItem from "./PortfolioItem";
-import { Project } from "@/app/lib/definitions";
+import type { Project } from "@/app/lib/definitions";
 
-const Portfolio = () => {
-  const [dbItems, setDbItems] = useState<Project[]>([]);
-
-  useEffect(() => {
-    const fetchProjects = async () => {
-      try {
-        const res = await fetch("/api/data");
-        if (!res.ok) {
-          throw new Error(`HTTP error! status: ${res.status}`);
-        }
-        const { safeData, success } = await res.json();
-
-        setDbItems(safeData);
-
-        if (!success) {
-          throw new Error("Failed to fetch projects");
-        }
-      } catch (err) {
-        console.error("Error fetching projects:", err);
-      }
-    };
-    fetchProjects();
-  }, []);
-
+/**
+ * Horizontal scroll gallery. Projects are passed in from a Server Component,
+ * so this no longer fetches on mount.
+ */
+const Portfolio = ({ projects }: { projects: Project[] }) => {
   const ref = useRef(null);
 
   const { scrollYProgress } = useScroll({ target: ref });
@@ -38,7 +18,7 @@ const Portfolio = () => {
   return (
     <>
       <div
-        className={`relative mt-20 h-[200vh] bg-gradient-to-br from-slate-100 via-blue-50 to-slate-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-950`}
+        className="relative mt-20 h-[200vh] bg-gradient-to-br from-slate-100 via-blue-50 to-slate-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-950"
         ref={ref}
       >
         <div className="sticky top-0 flex h-screen w-full items-center gap-2 overflow-hidden">
@@ -47,12 +27,9 @@ const Portfolio = () => {
             className="flex h-full items-center"
             id="portfolio"
           >
-            <Suspense>
-              {dbItems &&
-                dbItems.map((item) => (
-                  <PortfolioItem key={item.id} item={item} />
-                ))}
-            </Suspense>
+            {projects.map((item) => (
+              <PortfolioItem key={item.id} item={item} />
+            ))}
           </motion.div>
         </div>
       </div>

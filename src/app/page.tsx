@@ -1,22 +1,21 @@
-"use client";
 import React from "react";
-import { motion } from "framer-motion";
 import Portfolio from "@/components/portfolio/Portfolio";
 import Hero from "@/components/Hero";
 import WhatIOffer from "@/components/WhatIOffer";
+import PageShell from "@/components/PageShell";
+import { getProjects } from "@/app/lib/projects";
 
-function Page() {
+// Server Component: projects are read from the database during render, so the
+// client never fetches and the gallery has content on first paint.
+async function Page() {
+  const projects = await getProjects();
+
   return (
-    <motion.div
-      initial={{ y: "-200vh" }}
-      animate={{ y: "0%" }}
-      transition={{ duration: 1 }}
-      className="h-auto w-full bg-white font-semibold text-slate-800 dark:bg-transparent"
-    >
+    <PageShell className="h-auto w-full bg-white font-semibold text-slate-800 dark:bg-transparent">
       <Hero />
       <WhatIOffer />
-      <Portfolio />
-    </motion.div>
+      <Portfolio projects={projects} />
+    </PageShell>
   );
 }
 

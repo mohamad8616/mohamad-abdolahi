@@ -4,6 +4,7 @@ import React from "react";
 import Button from "./Button";
 import { useState } from "react";
 import Modal from "./Modal";
+import TechBadges from "../portfolio/TechBadges";
 import { Project } from "@/app/lib/definitions";
 
 export default function ProjectCard({ project }: { project: Project }) {
@@ -39,15 +40,8 @@ export default function ProjectCard({ project }: { project: Project }) {
           <p className="mb-4 flex-1 text-sm text-gray-600">{project.desc}</p>
 
           {/* Technologies */}
-          <div className="mb-4 flex flex-wrap gap-2">
-            {project.technologies.split(",").map((tech, index) => (
-              <span
-                key={index}
-                className="rounded-full bg-blue-100 px-3 py-1 text-xs text-blue-800"
-              >
-                {tech}
-              </span>
-            ))}
+          <div className="mb-4">
+            <TechBadges technologies={project.technologies} variant="light" />
           </div>
 
           {/* Links */}

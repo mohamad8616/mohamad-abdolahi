@@ -1,140 +1,88 @@
 "use client";
-import React from "react";
-import { Project } from "@/app/lib/definitions";
+import React, { useState } from "react";
 import { format } from "date-fns";
 import { motion } from "framer-motion";
 import Image from "next/image";
-import { useState } from "react";
 import { FaExternalLinkAlt, FaGithub } from "react-icons/fa";
-import {
-  SiDocker,
-  SiExpress,
-  SiJavascript,
-  SiMongodb,
-  SiNextdotjs,
-  SiNodedotjs,
-  SiPostgresql,
-  SiReact,
-  SiTailwindcss,
-  SiTypescript,
-} from "react-icons/si";
 import { TbListDetails } from "react-icons/tb";
+import type { Project } from "@/app/lib/definitions";
+import TechBadges from "./TechBadges";
+import ProjectLink from "./ProjectLink";
 
-const getTechIcon = (tech) => {
-  const techIcons = {
-    JavaScript: <SiJavascript className="text-yellow-400" />,
-    TypeScript: <SiTypescript className="text-blue-500" />,
-    React: <SiReact className="text-cyan-400" />,
-    "Next.js": <SiNextdotjs className="text-white" />,
-    "Tailwind CSS": <SiTailwindcss className="text-cyan-500" />,
-    "Node.js": <SiNodedotjs className="text-green-500" />,
-    MongoDB: <SiMongodb className="text-green-600" />,
-    Express: <SiExpress className="text-gray-400" />,
-    PostgreSQL: <SiPostgresql className="text-blue-400" />,
-    Docker: <SiDocker className="text-blue-600" />,
-  };
-  return techIcons[tech] || null;
-};
+function formatDate(createdAt: number, pattern: string) {
+  const date = new Date(createdAt);
+  return isNaN(date.getTime()) ? "Date not available" : format(date, pattern);
+}
+
 export default function PortfolioItem({ item }: { item: Project }) {
-  const { id, title, img, desc, link, createdAt, technologies, github } = item;
+  const { title, img, desc, link, createdAt, technologies, github } = item;
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const handleModalOpen = () => {
-    setIsModalOpen(true);
-  };
-  const handleModalClose = () => {
-    setIsModalOpen(false);
-  };
+  // The current site hides its own live-demo button; encoded as a URL check
+  // because there is no "hide demo" flag on the record yet.
+  const showLiveDemo = !link.includes("coffeedev.ir");
 
   return (
-    <div
-      className={`flex h-screen w-screen items-center justify-center`}
-      key={id}
-    >
+    <div className="flex h-screen w-screen items-center justify-center">
       <div className="flex h-4/5 w-11/12 items-center justify-center gap-2 bg-gradient-to-r from-sky-200 to-purple-200 px-4 text-white dark:bg-none">
         <div className="relative mt-16 flex h-full w-full flex-col items-center justify-between gap-y-5 overflow-hidden rounded-lg py-20 sm:w-3/4 md:w-10/12">
           <h1 className="bg-gradient-to-r from-blue-400 to-purple-500 bg-clip-text text-2xl font-bold text-transparent md:text-4xl lg:text-5xl">
             {title}
           </h1>
+
           <motion.div
             initial={{ opacity: 0, y: 70 }}
             whileInView={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, ease: "easeOut" }}
             className="flex h-full flex-col place-content-start items-center justify-around gap-8 p-6 md:flex-row"
           >
-            {/* Image Container */}
+            {/* Image container */}
             <div className="group relative w-full md:w-1/2">
               <div className="overflow-hidden rounded-xl shadow-2xl transition-all duration-500 group-hover:scale-[1.02] group-hover:shadow-[var(--btn-primary)]/20">
                 <Image
-                  onClick={handleModalOpen}
+                  onClick={() => setIsModalOpen(true)}
                   src={img}
                   alt={title}
                   width={500}
                   height={300}
                   className="aspect-video h-full w-full object-cover"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent opacity-0 transition-all duration-500 group-hover:opacity-100"></div>
+                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent opacity-0 transition-all duration-500 group-hover:opacity-100" />
                 <div className="absolute right-0 bottom-0 left-0 p-6 opacity-0 transition-all duration-500 group-hover:opacity-100">
-                  <div className="flex flex-wrap gap-2">
-                    {technologies.split(",").map((tech, index) => (
-                      <span
-                        key={index}
-                        className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-sm backdrop-blur-sm transition-all duration-300 hover:bg-white/20"
-                      >
-                        {getTechIcon(tech)}
-                        <span>{tech}</span>
-                      </span>
-                    ))}
-                  </div>
+                  <TechBadges technologies={technologies} />
                 </div>
               </div>
             </div>
-            {/* Large screen */}
+
+            {/* Large screen details */}
             <div className="hidden w-full space-y-8 md:block md:w-1/2">
               <div className="space-y-4">
                 <div className="flex items-center gap-2 text-sm text-gray-400">
-                  <span className="h-1 w-1 rounded-full bg-gray-400"></span>
-                  Created at:{" "}
-                  {!isNaN(new Date(createdAt).getTime())
-                    ? format(new Date(createdAt), "MMMM d, yyyy")
-                    : "Date not available"}
+                  <span className="h-1 w-1 rounded-full bg-gray-400" />
+                  Created at: {formatDate(createdAt, "MMMM d, yyyy")}
                 </div>
                 <p className="text-sm leading-relaxed text-stone-700 lg:text-lg dark:text-stone-300">
                   {desc}
                 </p>
               </div>
               <div className="flex flex-wrap gap-4">
-                {!item.link.includes("coffeedev.ir") && (
-                  <a
-                    href={item.link}
-                    className="group relative inline-flex items-center gap-2 overflow-hidden rounded-lg bg-[var(--btn-primary)] px-4 py-1.5 text-[var(--btn-ternary)] transition-all duration-300 hover:bg-[var(--btn-ternary)] hover:text-[var(--primary)] lg:px-6 lg:py-3"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <span className="relative z-10 font-semibold">
-                      Live Demo
-                    </span>
-                    <FaExternalLinkAlt className="relative z-10 transition-transform duration-300 group-hover:translate-x-1" />
-                    <div className="absolute inset-0 -translate-x-full bg-white/20 transition-transform duration-300 group-hover:translate-x-0"></div>
-                  </a>
+                {showLiveDemo && (
+                  <ProjectLink
+                    href={link}
+                    label="Live Demo"
+                    icon={<FaExternalLinkAlt />}
+                  />
                 )}
-                <a
-                  href={item.github}
-                  className="group relative inline-flex items-center gap-2 overflow-hidden rounded-lg bg-[var(--btn-primary)] px-4 py-1.5 text-[var(--btn-ternary)] transition-all duration-300 hover:bg-[var(--btn-ternary)] hover:text-[var(--primary)] lg:px-6 lg:py-3"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <span className="relative z-10 font-semibold">
-                    Source Code
-                  </span>
-                  <FaGithub className="relative z-10 transition-transform duration-300 group-hover:translate-x-1" />
-                  <div className="absolute inset-0 -translate-x-full bg-white/20 transition-transform duration-300 group-hover:translate-x-0"></div>
-                </a>
+                <ProjectLink
+                  href={github}
+                  label="Source Code"
+                  icon={<FaGithub />}
+                />
               </div>
             </div>
 
             <button
-              onClick={handleModalOpen}
+              onClick={() => setIsModalOpen(true)}
               className="group relative inline-flex items-center gap-2 overflow-hidden rounded-lg bg-gradient-to-r from-blue-500 to-purple-500 transition-all duration-300 hover:shadow-lg hover:shadow-blue-500/25 sm:py-0.5 md:hidden"
             >
               <span className="relative z-10 flex items-center gap-2 rounded-lg bg-black px-6 py-3 font-semibold text-white transition-all duration-300 group-hover:bg-transparent">
@@ -144,9 +92,13 @@ export default function PortfolioItem({ item }: { item: Project }) {
             </button>
           </motion.div>
 
-          {/* Small screen modal*/}
+          {/* Small screen modal */}
           <div
-            className={`absolute inset-0 z-50 flex h-full w-full transform items-center justify-center bg-gradient-to-b from-black/95 to-black/80 backdrop-blur-sm transition-all duration-500 ${!isModalOpen ? "translate-y-full opacity-0" : "translate-y-0 opacity-100"} lg:hidden`}
+            className={`absolute inset-0 z-50 flex h-full w-full transform items-center justify-center bg-gradient-to-b from-black/95 to-black/80 backdrop-blur-sm transition-all duration-500 ${
+              isModalOpen
+                ? "translate-y-0 opacity-100"
+                : "translate-y-full opacity-0"
+            } lg:hidden`}
           >
             <div className="flex h-full w-full flex-col items-center justify-start gap-8 overflow-y-auto p-8">
               <div className="z-10 flex w-full items-center justify-between bg-black/50 p-4 backdrop-blur-md">
@@ -154,8 +106,9 @@ export default function PortfolioItem({ item }: { item: Project }) {
                   {title}
                 </h1>
                 <button
-                  onClick={handleModalClose}
+                  onClick={() => setIsModalOpen(false)}
                   className="rounded-full bg-white/10 p-2 text-white transition-all duration-300 hover:bg-white/20"
+                  aria-label="Close project details"
                 >
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
@@ -190,53 +143,30 @@ export default function PortfolioItem({ item }: { item: Project }) {
                       d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
                     />
                   </svg>
-                  Created at:{" "}
-                  {!isNaN(new Date(createdAt).getTime())
-                    ? format(new Date(createdAt), "MM/dd/yyyy")
-                    : "Date not available"}
+                  Created at: {formatDate(createdAt, "MM/dd/yyyy")}
                 </div>
 
-                <div className="flex flex-wrap gap-2">
-                  {technologies.split(",").map((tech, index) => (
-                    <span
-                      key={index}
-                      className="flex items-center gap-1.5 rounded-full bg-white/10 px-2 py-1 text-sm backdrop-blur-sm transition-all duration-300 hover:bg-white/20"
-                    >
-                      {getTechIcon(tech)}
-                      <span className="text-gray-200">{tech}</span>
-                    </span>
-                  ))}
-                </div>
+                <TechBadges technologies={technologies} />
 
                 <p className="text-base leading-relaxed text-gray-300 lg:text-lg">
-                  {item.desc}
+                  {desc}
                 </p>
-                {/* modal links */}
+
                 <div className="flex flex-wrap gap-4 pt-4 text-base md:text-lg">
-                  {!link.includes("coffeedev.ir") && (
-                    <a
+                  {showLiveDemo && (
+                    <ProjectLink
                       href={link}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="group relative inline-flex items-center gap-2 overflow-hidden rounded-lg bg-gradient-to-r from-blue-500 to-purple-500 p-[2px] transition-all duration-300 hover:shadow-lg hover:shadow-blue-500/25"
-                    >
-                      <span className="relative z-10 flex items-center gap-2 rounded-lg bg-black px-4 py-2 font-semibold text-white transition-all duration-300 group-hover:bg-transparent">
-                        Live Demo
-                        <FaExternalLinkAlt className="transition-transform duration-300 group-hover:translate-x-1" />
-                      </span>
-                    </a>
+                      label="Live Demo"
+                      icon={<FaExternalLinkAlt />}
+                      variant="gradient"
+                    />
                   )}
-                  <a
+                  <ProjectLink
                     href={github}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="group relative inline-flex items-center gap-2 overflow-hidden rounded-lg bg-gradient-to-r from-gray-700 to-gray-900 p-[2px] transition-all duration-300 hover:shadow-lg hover:shadow-gray-500/25"
-                  >
-                    <span className="relative z-10 flex items-center gap-2 rounded-lg bg-black px-4 py-2 font-semibold text-white transition-all duration-300 group-hover:bg-transparent">
-                      Source Code
-                      <FaGithub className="transition-transform duration-300 group-hover:translate-x-1" />
-                    </span>
-                  </a>
+                    label="Source Code"
+                    icon={<FaGithub />}
+                    variant="gradientDark"
+                  />
                 </div>
               </div>
             </div>

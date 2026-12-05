@@ -1,9 +1,9 @@
 "use client";
 import React from "react";
 import emailjs from "@emailjs/browser";
-import { motion } from "framer-motion";
 import { FormEvent, useRef, useState } from "react";
 import { FaWhatsapp } from "react-icons/fa6";
+import PageShell from "@/components/PageShell";
 
 const ContactPage = () => {
   const [success, setSuccess] = useState(false);
@@ -35,12 +35,7 @@ const ContactPage = () => {
   };
 
   return (
-    <motion.div
-      className="h-[650px] w-full max-w-screen overflow-hidden py-20"
-      initial={{ y: "-200vh" }}
-      animate={{ y: "0%" }}
-      transition={{ duration: 1 }}
-    >
+    <PageShell className="h-[650px] w-full max-w-screen overflow-hidden py-20">
       <div className="mb-20 flex h-full w-full items-center justify-center bg-stone-200 px-1 sm:px-4 md:px-12 lg:px-20 xl:px-48 dark:bg-transparent">
         <div className="mx-6 flex h-full w-full flex-col items-center justify-center space-y-12 py-16 text-3xl md:mx-0 md:text-5xl lg:text-6xl">
           <div className="flex w-full flex-col items-stretch justify-between gap-10 lg:flex-row">
@@ -130,7 +125,7 @@ const ContactPage = () => {
           </div>
         </div>
       </div>
-    </motion.div>
+    </PageShell>
   );
 };
 
