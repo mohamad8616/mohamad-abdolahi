@@ -1,12 +1,13 @@
 "use client";
 import React from "react";
 import { motion } from "framer-motion";
-import { experiences } from "../../prisma/seed-data";
 import type { Experience } from "@/server/definitions";
 
 interface ExperiencesProps {
   experienceRef?: React.RefObject<HTMLDivElement> | null;
   isExperienceRefInView?: boolean;
+  heading: string;
+  experiences: Experience[];
 }
 
 const titleStyle =
@@ -34,6 +35,8 @@ function ExperienceCard({ job }: { job: Experience }) {
 export default function Experiences({
   experienceRef,
   isExperienceRefInView,
+  heading,
+  experiences,
 }: ExperiencesProps) {
   return (
     <div
@@ -46,7 +49,7 @@ export default function Experiences({
         transition={{ delay: 0.2 }}
         className="text-2xl font-bold"
       >
-        EXPERIENCE
+        {heading}
       </motion.h1>
 
       <motion.div
@@ -56,7 +59,10 @@ export default function Experiences({
         {experiences.map((job, index) => {
           const isLeft = index % 2 === 0;
           return (
-            <div key={job.jobTitle} className="flex min-h-48 justify-between">
+            <div
+              key={job.id ?? job.jobTitle ?? index}
+              className="flex min-h-48 justify-between"
+            >
               {/* LEFT */}
               <div className="w-1/3">
                 {isLeft && <ExperienceCard job={job} />}

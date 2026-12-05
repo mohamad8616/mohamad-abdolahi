@@ -2,10 +2,18 @@ import React from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
 
-export default function PortfolioHire() {
+export default function PortfolioHire({
+  heading,
+  circleText,
+  buttonLabel,
+}: {
+  heading: string;
+  circleText: string;
+  buttonLabel: string;
+}) {
   return (
     <div className="flex h-screen w-full flex-col items-center justify-center gap-16 text-center">
-      <h1 className="text-4xl">Do you have a project?</h1>
+      <h1 className="text-4xl">{heading}</h1>
       <div className="relative">
         <motion.svg
           animate={{ rotate: 360 }}
@@ -24,7 +32,7 @@ export default function PortfolioHire() {
               xlinkHref="#circlePath"
               className="dark:text-[var(--btn-ternary]) text-xl text-stone-700"
             >
-              Front-end Developer and UI Designer
+              {circleText}
             </textPath>
           </text>
         </motion.svg>
@@ -32,7 +40,7 @@ export default function PortfolioHire() {
           href="/contact"
           className="absolute top-0 right-0 bottom-0 left-0 m-auto flex h-16 w-16 items-center justify-center rounded-full bg-black text-white md:h-28 md:w-28"
         >
-          Tell me
+          {buttonLabel}
         </Link>
       </div>
     </div>

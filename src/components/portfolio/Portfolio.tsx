@@ -4,12 +4,19 @@ import { motion, useScroll, useTransform } from "framer-motion";
 import PortfolioHire from "./PortfolioHire";
 import PortfolioItem from "./PortfolioItem";
 import type { Project } from "@/server/definitions";
+import type { ContentMap } from "@/server/queries/content";
 
 /**
- * Horizontal scroll gallery. Projects are passed in from a Server Component,
- * so this no longer fetches on mount.
+ * Horizontal scroll gallery. Projects and the hire copy are passed in from a
+ * Server Component, so this never fetches on mount.
  */
-const Portfolio = ({ projects }: { projects: Project[] }) => {
+const Portfolio = ({
+  projects,
+  hireContent,
+}: {
+  projects: Project[];
+  hireContent: ContentMap;
+}) => {
   const ref = useRef(null);
 
   const { scrollYProgress } = useScroll({ target: ref });
@@ -33,7 +40,11 @@ const Portfolio = ({ projects }: { projects: Project[] }) => {
           </motion.div>
         </div>
       </div>
-      <PortfolioHire />
+      <PortfolioHire
+        heading={hireContent["hire.heading"] ?? ""}
+        circleText={hireContent["hire.circleText"] ?? ""}
+        buttonLabel={hireContent["hire.buttonLabel"] ?? ""}
+      />
     </>
   );
 };

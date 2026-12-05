@@ -3,8 +3,26 @@ import React from "react";
 import { AnimatePresence, easeOut, motion } from "framer-motion";
 import Navbar from "./navbar/Navbar";
 import { usePathname } from "next/navigation";
-function TransitionProvider({ children }: { children: React.ReactNode }) {
+import type { ContentMap } from "@/server/queries/content";
+import type { SocialLink } from "@/server/definitions";
+
+function TransitionProvider({
+  children,
+  navContent,
+  socials,
+}: {
+  children: React.ReactNode;
+  navContent: ContentMap;
+  socials: SocialLink[];
+}) {
   const pathName = usePathname();
+
+  // The dashboard has its own shell, so the public navbar and the page
+  // transition must not wrap it.
+  if (pathName.startsWith("/admin")) {
+    return <>{children}</>;
+  }
+
   return (
     <AnimatePresence mode="wait">
       <div
@@ -27,11 +45,10 @@ function TransitionProvider({ children }: { children: React.ReactNode }) {
           {pathName.slice(1)}
         </motion.div>
         <div className="h-24">
-          <Navbar />
+          <Navbar content={navContent} socials={socials} />
         </div>
         <div className="h-auto min-h-[calc(100vh-6rem)]">{children}</div>
       </div>
-      ;
     </AnimatePresence>
   );
 }
