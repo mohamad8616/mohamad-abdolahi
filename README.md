@@ -1,10 +1,16 @@
 # Modern Animated Portfolio
 
+<<<<<<< HEAD
 live-demo: [LIVE-DEMO:](https://mohamad-abdolahi.vercel.app)
 
 A stunning, responsive portfolio website built with Next.js and Framer Motion, featuring smooth animations and a modern design aesthetic.
 
 ![Portfolio Preview](public/readme/coffeedev-v2.png)
+=======
+A stunning, responsive portfolio website built with Next.js and Framer Motion, featuring smooth animations and a modern design aesthetic.
+
+![Portfolio Preview](public/portfolio-preview.png)
+>>>>>>> cc5347abb30878f03edf3a35a6d224a17b151833
 
 ## ✨ Features
 
@@ -17,8 +23,11 @@ A stunning, responsive portfolio website built with Next.js and Framer Motion, f
 - 🔍 SEO optimized
 - 🚀 Fast performance and optimized loading
 
+<<<<<<< HEAD
 ![Portfolio Preview](public/readme/coffeedevabout.png)
 
+=======
+>>>>>>> cc5347abb30878f03edf3a35a6d224a17b151833
 ## 🛠️ Technologies Used
 
 - [Next.js](https://nextjs.org/) - React framework for production
@@ -38,38 +47,62 @@ A stunning, responsive portfolio website built with Next.js and Framer Motion, f
 ### Installation
 
 1. Clone the repository:
+<<<<<<< HEAD
 
+=======
+>>>>>>> cc5347abb30878f03edf3a35a6d224a17b151833
 ```bash
 git clone https://github.com/mohamad8616/portfolio.git
 ```
 
+<<<<<<< HEAD
 2.Navigate to the project directory:
 
+=======
+2. Navigate to the project directory:
+>>>>>>> cc5347abb30878f03edf3a35a6d224a17b151833
 ```bash
 cd next-animated-portfolio
 ```
 
+<<<<<<< HEAD
 3.Install dependencies:
 
+=======
+3. Install dependencies:
+>>>>>>> cc5347abb30878f03edf3a35a6d224a17b151833
 ```bash
 npm install
 # or
 yarn install
 ```
 
+<<<<<<< HEAD
 4.Run the development server:
 
+=======
+4. Run the development server:
+>>>>>>> cc5347abb30878f03edf3a35a6d224a17b151833
 ```bash
 npm run dev
 # or
 yarn dev
 ```
 
+<<<<<<< HEAD
 5.Open [http://localhost:3000](http://localhost:3000) in your browser to see the result.
 
 ## 📁 Project Structure
 
 ```├── src/
+=======
+5. Open [http://localhost:3000](http://localhost:3000) in your browser to see the result.
+
+## 📁 Project Structure
+
+```
+├── src/
+>>>>>>> cc5347abb30878f03edf3a35a6d224a17b151833
 │   ├── app/              # App router pages
 │   ├── components/       # React components
 │   ├── utility/         # Utility functions and data
@@ -94,7 +127,11 @@ export const items = [
     link: "https://project-link.com",
     github: "https://github.com/username/project",
     technologies: ["React", "Node.js", "MongoDB"],
+<<<<<<< HEAD
     createdAt: new Date("2024-01-01"),
+=======
+    createdAt: new Date("2024-01-01")
+>>>>>>> cc5347abb30878f03edf3a35a6d224a17b151833
   },
   // Add more projects...
 ];
@@ -107,7 +144,10 @@ The project uses Tailwind CSS for styling. You can customize the theme in `tailw
 ## 📱 Responsive Design
 
 The portfolio is fully responsive and optimized for:
+<<<<<<< HEAD
 
+=======
+>>>>>>> cc5347abb30878f03edf3a35a6d224a17b151833
 - Desktop
 - Tablet
 - Mobile devices
@@ -122,8 +162,12 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## 👨‍💻 Author
 
+<<<<<<< HEAD
 ### Mohamad Abdolahi
 
+=======
+**Mohamad Abdolahi**
+>>>>>>> cc5347abb30878f03edf3a35a6d224a17b151833
 - GitHub: [@mohamad8616](https://github.com/mohamad8616)
 - LinkedIn: [Mohamad Abdolahi](https://www.linkedin.com/in/mohamad-abdolahi)
 
