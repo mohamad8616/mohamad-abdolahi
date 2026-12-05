@@ -1,8 +1,9 @@
 "use client";
+// Admin scaffolding: kept for the future admin panel, not yet wired to a route.
 import React from "react";
-import Button from "../UI/Button";
+import Button from "./Button";
 import { useState } from "react";
-import Modal from "../UI/Modal";
+import Modal from "./Modal";
 import { Project } from "@/app/lib/definitions";
 
 export default function ProjectCard({ project }: { project: Project }) {

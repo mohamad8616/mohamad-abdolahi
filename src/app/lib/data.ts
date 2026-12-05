@@ -1,14 +1,9 @@
-type Project = {
-  title: string;
-  desc: string;
-  link: string;
-  img: string;
-  createdAt: number;
-  github: string;
-  technologies: string;
-};
+import type { Experience, ProjectSeed } from "./definitions";
 
-export const items: Project[] = [
+// Fallback content used when the database is unreachable, and the seed source
+// for the `Project` / `Experience` tables. Keep this in sync with the DB.
+
+export const items: ProjectSeed[] = [
   {
     title: "Next Casablanca Hotel",
     desc: "A full-stack CRUD application built with Next.js, showcasing a modern hotel management system. Features include real-time booking, room management, and an intuitive admin dashboard for effortless content updates. Leverages server-side rendering and API routes for optimal performance and seamless data handling.",
@@ -35,7 +30,7 @@ export const items: Project[] = [
     img: "/coffeedev-v2.jpg",
     createdAt: new Date(2025, 4, 14).getTime(),
     github: "https://github.com/mohamad8616/portfolio",
-    technologies: "JavaScript, React, Next.js, Tailwind CSS, Framer motions",
+    technologies: "JavaScript, React, Next.js, Tailwind CSS, Framer Motion",
   },
   {
     title: "Issue-tracker",
@@ -45,21 +40,28 @@ export const items: Project[] = [
     createdAt: new Date(2025, 9, 28).getTime(),
     github: "https://github.com/mohamad8616/Issue-tracker",
     technologies:
-      "JavaScript, React, Next.js, Tailwind CSS, Framer motions, Prisma, radix ui, react form hook",
+      "JavaScript, React, Next.js, Tailwind CSS, Framer Motion, Prisma, Radix UI, React Hook Form",
   },
 ];
-export const experiences = [
+
+export const experiences: Experience[] = [
   {
     jobTitle: "Junior Frontend Developer - remote",
-    jobDesc:
-      "Developed and maintained a fully responsive admin dashboard using React and TanStack Query, and styled user interfaces using Tailwind CSS for performance and clarity, collaborated with remote teams to implement new features and optimize performance",
+    jobDesc: [
+      "Developed and maintained a fully responsive admin dashboard using React and TanStack Query",
+      "Styled user interfaces using Tailwind CSS for performance and clarity",
+      "Collaborated with remote teams to implement new features and optimize performance",
+    ],
     jobDate: "2023 - 2024",
+    jobCompany: "Tec-Rayaneh, Urmia",
   },
   {
     jobTitle: "Junior React Developer",
-    jobDesc:
-      "Designed and developed modular, reusable UI components for internal business tools, implemented animations and transitions using Framer Motion for an enhanced UX",
+    jobDesc: [
+      "Designed and developed modular, reusable UI components for internal business tools",
+      "Implemented animations and transitions using Framer Motion for an enhanced UX",
+    ],
     jobDate: "2022 - 2023",
-    jobCompany: "Tec-Rayaneh, Urmia",
+    jobCompany: "Mahrad Ahan, Urmia",
   },
 ];

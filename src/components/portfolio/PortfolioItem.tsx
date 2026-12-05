@@ -37,7 +37,6 @@ const getTechIcon = (tech) => {
 };
 export default function PortfolioItem({ item }: { item: Project }) {
   const { id, title, img, desc, link, createdAt, technologies, github } = item;
-  const createTime = Number(createdAt);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const handleModalOpen = () => {
@@ -68,7 +67,7 @@ export default function PortfolioItem({ item }: { item: Project }) {
               <div className="overflow-hidden rounded-xl shadow-2xl transition-all duration-500 group-hover:scale-[1.02] group-hover:shadow-[var(--btn-primary)]/20">
                 <Image
                   onClick={handleModalOpen}
-                  src={typeof img === "string" ? img : URL.createObjectURL(img)}
+                  src={img}
                   alt={title}
                   width={500}
                   height={300}
@@ -96,8 +95,8 @@ export default function PortfolioItem({ item }: { item: Project }) {
                 <div className="flex items-center gap-2 text-sm text-gray-400">
                   <span className="h-1 w-1 rounded-full bg-gray-400"></span>
                   Created at:{" "}
-                  {createTime && !isNaN(new Date(createTime).getTime())
-                    ? format(new Date(createTime), "MMMM d, yyyy")
+                  {!isNaN(new Date(createdAt).getTime())
+                    ? format(new Date(createdAt), "MMMM d, yyyy")
                     : "Date not available"}
                 </div>
                 <p className="text-sm leading-relaxed text-stone-700 lg:text-lg dark:text-stone-300">
@@ -192,8 +191,8 @@ export default function PortfolioItem({ item }: { item: Project }) {
                     />
                   </svg>
                   Created at:{" "}
-                  {createTime && !isNaN(new Date(createTime).getTime())
-                    ? format(new Date(createTime), "MM/dd/yyyy")
+                  {!isNaN(new Date(createdAt).getTime())
+                    ? format(new Date(createdAt), "MM/dd/yyyy")
                     : "Date not available"}
                 </div>
 
