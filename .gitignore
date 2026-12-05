@@ -40,3 +40,6 @@ next-env.d.ts
 
 /.workbuddy-ai
 .workbuddy-ai
+
+# stale Next build output
+/.next-stale-*/
