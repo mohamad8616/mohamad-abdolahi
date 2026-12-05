@@ -807,18 +807,19 @@ Each phase is independently shippable and verifiable.
 
 ## 9. Security checklist
 
-- [ ] `emailAndPassword.disableSignUp: true` — no self-registration.
-- [ ] Passwords hashed by better-auth (scrypt); the plaintext `password` column is gone with the old `User` table.
-- [ ] `requireAdmin()` / `getAdminSession()` on **every** admin page and route handler, including uploads.
-- [ ] Middleware treated as a UX redirect only, never as authorization.
-- [ ] `BLOB_READ_WRITE_TOKEN` server-only; no `NEXT_PUBLIC_` prefix; never returned to the client.
-- [ ] Upload allowlist on MIME type **and** size, enforced server-side.
-- [ ] Zod validation on every admin mutation; no raw `req.body` into Prisma.
-- [ ] No `dangerouslySetInnerHTML` for CMS content.
-- [ ] `trustedOrigins` explicit; CSRF/origin checks left enabled.
-- [ ] Secure, httpOnly cookies in production.
-- [ ] Blob deletion blocked while the URL is referenced.
-- [ ] Old `User` table confirmed empty before `DROP TABLE`.
+- [x] `emailAndPassword.disableSignUp: true` — no self-registration. (Verified: `EMAIL_PASSWORD_SIGN_UP_DISABLED`, HTTP 400.)
+- [x] Passwords hashed by better-auth (scrypt); the plaintext `password` column is gone with the old `User` table. (Verified: 161-char scrypt hash on `account.password`.)
+- [x] `requireAdmin()` / `getAdminSession()` on **every** admin page and route handler, including uploads. (Verified: forged cookie yields no dashboard markup on all five pages; APIs 401 without a session.)
+- [x] Middleware treated as a UX redirect only, never as authorization.
+- [x] Session lookup failures deny rather than throw, so an outage cannot become a 500 or a bypass.
+- [ ] `BLOB_READ_WRITE_TOKEN` server-only; no `NEXT_PUBLIC_` prefix; never returned to the client. (Code satisfies this; a real token is still pending, so uploads are untested.)
+- [x] Upload allowlist on MIME type **and** size, enforced server-side.
+- [x] Zod validation on every admin mutation; no raw `req.body` into Prisma. (Verified: `UNKNOWN_FIELD`, `VALIDATION_ERROR`, `DUPLICATE_SLUG`.)
+- [x] No `dangerouslySetInnerHTML` for CMS content.
+- [x] `trustedOrigins` explicit; CSRF/origin checks left enabled.
+- [x] Secure, httpOnly cookies in production.
+- [x] Blob deletion blocked while the URL is referenced.
+- [x] Old `User` table confirmed empty before `DROP TABLE`. (It held 5 unusable bcrypt rows; backed up to `backups/` first.)
 
 ---
 
@@ -836,6 +837,76 @@ Each phase is independently shippable and verifiable.
 
 ---
 
-## 11. Out of scope (flag if wanted)
+## 11. Implementation outcome
+
+Applied against the live database. What actually happened differs from the
+plan in two places, both recorded here so the next person does not repeat it.
+
+### The database was not empty, and Prisma had no history for it
+
+`prisma migrate status` reported *"The current database is not managed by
+Prisma Migrate"*, and the live tables were the **old** ones:
+
+| Table | Rows | Old shape |
+| --- | --- | --- |
+| `Project` | 5 | `Int id`, `createdAt bigint`, `technologies text`, `link` + `github` columns |
+| `User` | 5 | `Int id`, bcrypt `password` column, **non-unique** email — all five rows the same address |
+| `Experience` | 0 | `jobDesc text` |
+
+Because there was no migration history, `prisma migrate dev` would have
+detected drift and reset the database. The 5 projects were dumped to
+`backups/pre-migration-backup-*.json` first, and **`seed-data.ts` was found to
+be missing one of them** (`Ecommece`) — a reset would have deleted it
+permanently. It was added to the seed before the reset, which also fixed the
+offline fallback, where that project had silently been absent.
+
+The old users could not be carried over: better-auth stores scrypt hashes on
+`account.password` and requires a unique email, while the old rows held bcrypt
+hashes in `user.password` under one shared address. The admin account was
+recreated from scratch with the CLI.
+
+### A database outage used to turn 401 into 500
+
+`auth.api.getSession()` throws when the session table cannot be read
+(Prisma `P1001`). Because `getAdminSession()` did not catch it, every admin
+route answered **500** during an outage instead of denying access. Both
+`requireAdmin()` and `getAdminSession()` now read the session through a
+`readSession()` helper that converts any failure into `null`, so the caller
+applies its own deny path. Verified with the database down: all admin APIs
+return `401 UNAUTHORIZED`, and the public pages still render from the bundled
+fallback.
+
+### Verified end to end
+
+- `prisma migrate reset` → `migrate dev` → seed: 13 tables, 5 projects
+  (including `Ecommece`), 38 content blocks, 17 skills, 2 experiences,
+  5 offer cards, 3 social links.
+- Admin login `200`, session cookies issued, `role: admin`, scrypt hash
+  161 chars on the `credential` account.
+- Public pages `200` with all 5 project titles in the SSR HTML and no database
+  error strings.
+- Content edit via `PUT /api/admin/content/home` appeared on `/` immediately;
+  reverted afterwards.
+- Project create → update → slug collision (`DUPLICATE_SLUG`) → reorder →
+  delete, all as designed.
+- Collections create → update → delete.
+- Unknown content key rejected with `UNKNOWN_FIELD`.
+- Sign-up rejected with `EMAIL_PASSWORD_SIGN_UP_DISABLED`.
+- Forged cookie: zero nav links and zero stat cards on all five admin pages.
+
+### Still outstanding
+
+- `BLOB_READ_WRITE_TOKEN` is still the `REPLACE_ME` placeholder. The route now
+  rejects it with an explicit message instead of failing inside `put()`, so
+  photo upload is the one untested path.
+- The admin password is currently the placeholder from `.env`
+  (`ChangeMe_12chars_minimum`). It must be changed before deployment.
+- The database at `db.prisma.io:5432` accepts TCP connections but
+  intermittently fails the Prisma handshake (P1001). During those windows the
+  site serves fallback content after the 3 second timeout.
+
+---
+
+## 12. Out of scope (flag if wanted)
 
 Rich-text/WYSIWYG editing, multi-language content, draft/revision history, scheduled publishing, multiple admin roles beyond the single seeded admin, email verification and password reset (no mail provider), ImageKit integration, and migrating existing `public/` images into Blob.
