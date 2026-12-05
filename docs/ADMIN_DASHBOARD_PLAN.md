@@ -408,12 +408,33 @@ export function middleware(request: NextRequest) {
   return NextResponse.next();
 }
 
-export const config = { matcher: ["/admin/:path*"] };
+export const config = { matcher: ["/admin", "/admin/((?!login).*)"] };
 ```
 
 **This is not a security boundary.** It only checks a cookie exists. Real enforcement is `requireAdmin()` in every admin page and `getAdminSession()` in every admin route handler. (Next 15.5.4's Node-runtime middleware could validate fully, but it's experimental — not worth the risk for a single-admin site.)
 
 `/admin/login` must be excluded from the matcher, otherwise it loops.
+
+> ### ⚠️ Implementation finding: guard the page, not just the layout
+>
+> Found during implementation by requesting `/admin` with a forged
+> `better-auth.session_token` cookie. With `requireAdmin()` called **only** in
+> `app/admin/(dashboard)/layout.tsx`, `/admin` still returned 200 with the
+> dashboard markup in the HTML — nav labels and the overview stat cards were
+> present.
+>
+> **Cause:** React renders a layout and its page concurrently. A `redirect()`
+> thrown in the layout does not stop the page component from streaming, so the
+> page's markup is flushed before the redirect is processed.
+>
+> **Fix applied:** every page in the `(dashboard)` group calls `requireAdmin()`
+> itself before reading anything. The layout guard remains for the sidebar
+> session. After the fix, all eight admin pages return no dashboard markup to a
+> forged cookie. Route handlers were already safe because they call
+> `getAdminSession()` directly.
+>
+> In dev the HTML still contains the component name `AdminOverviewPage` inside
+> a stack trace — a dev-only artefact, not rendered content.
 
 ### 4.7 Creating the admin account
 
