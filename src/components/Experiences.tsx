@@ -1,8 +1,8 @@
 "use client";
 import React from "react";
 import { motion } from "framer-motion";
-import { experiences } from "@/app/lib/data";
-import type { Experience } from "@/app/lib/definitions";
+import { experiences } from "../../prisma/seed-data";
+import type { Experience } from "@/server/definitions";
 
 interface ExperiencesProps {
   experienceRef?: React.RefObject<HTMLDivElement> | null;

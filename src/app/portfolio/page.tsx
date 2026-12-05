@@ -2,7 +2,7 @@ import React from "react";
 import Portfolio from "@/components/portfolio/Portfolio";
 import PageShell from "@/components/PageShell";
 import { GoArrowDown } from "react-icons/go";
-import { getProjects } from "@/app/lib/projects";
+import { getProjects } from "@/server/queries/projects";
 
 // Server Component: shares the same data path as the home page.
 async function PortfolioPage() {

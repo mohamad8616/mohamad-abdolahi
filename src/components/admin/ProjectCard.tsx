@@ -5,7 +5,7 @@ import Button from "./Button";
 import { useState } from "react";
 import Modal from "./Modal";
 import TechBadges from "../portfolio/TechBadges";
-import { Project } from "@/app/lib/definitions";
+import { Project } from "@/server/definitions";
 
 export default function ProjectCard({ project }: { project: Project }) {
   const [isOpen, setIsOpen] = useState(false);

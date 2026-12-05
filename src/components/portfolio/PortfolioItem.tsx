@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import Image from "next/image";
 import { FaExternalLinkAlt, FaGithub } from "react-icons/fa";
 import { TbListDetails } from "react-icons/tb";
-import type { Project } from "@/app/lib/definitions";
+import type { Project } from "@/server/definitions";
 import TechBadges from "./TechBadges";
 import ProjectLink from "./ProjectLink";
 

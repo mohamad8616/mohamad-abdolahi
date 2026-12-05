@@ -3,7 +3,7 @@ import Portfolio from "@/components/portfolio/Portfolio";
 import Hero from "@/components/Hero";
 import WhatIOffer from "@/components/WhatIOffer";
 import PageShell from "@/components/PageShell";
-import { getProjects } from "@/app/lib/projects";
+import { getProjects } from "@/server/queries/projects";
 
 // Server Component: projects are read from the database during render, so the
 // client never fetches and the gallery has content on first paint.

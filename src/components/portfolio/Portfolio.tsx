@@ -3,7 +3,7 @@ import React, { useRef } from "react";
 import { motion, useScroll, useTransform } from "framer-motion";
 import PortfolioHire from "./PortfolioHire";
 import PortfolioItem from "./PortfolioItem";
-import type { Project } from "@/app/lib/definitions";
+import type { Project } from "@/server/definitions";
 
 /**
  * Horizontal scroll gallery. Projects are passed in from a Server Component,

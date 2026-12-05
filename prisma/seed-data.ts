@@ -1,4 +1,4 @@
-import type { Experience, ProjectSeed } from "./definitions";
+import type { Experience, ProjectSeed } from "../src/server/definitions";
 
 // Fallback content used when the database is unreachable, and the seed source
 // for the `Project` / `Experience` tables. Keep this in sync with the DB.
