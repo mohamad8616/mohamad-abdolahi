@@ -227,7 +227,7 @@ export default function ProjectList({
                 </button>
                 <Link
                   href={`/admin/projects/${project.id}`}
-                  className="rounded bg-stone-200 px-3 py-1 text-xs text-stone-700 hover:bg-stone-300 dark:bg-stone-800 dark:text-stone-300"
+                  className="rounded bg-stone-200 px-3 py-1 text-xs text-stone-700 hover:bg-stone-300 hover:text-stone-900 dark:bg-stone-800 dark:text-stone-300"
                 >
                   Edit
                 </Link>
@@ -235,7 +235,7 @@ export default function ProjectList({
                   type="button"
                   onClick={() => handleDelete(project)}
                   disabled={busyId === project.id}
-                  className="rounded bg-red-100 px-3 py-1 text-xs text-red-700 hover:bg-red-200 disabled:opacity-50 dark:bg-red-950/60 dark:text-red-300"
+                  className="rounded bg-red-100 px-3 py-1 text-xs text-red-700 hover:bg-red-200 hover:text-red-800 disabled:opacity-50 dark:bg-red-950/60 dark:text-red-300"
                 >
                   Delete
                 </button>

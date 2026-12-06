@@ -204,7 +204,7 @@ export default function CollectionsEditor({
             className={`rounded-md px-3 py-2 text-sm ${
               active === c.key
                 ? "bg-[#415A77] font-semibold text-white"
-                : "bg-stone-200 text-stone-700 hover:bg-stone-300 dark:bg-stone-800 dark:text-stone-300"
+                : "bg-stone-200 text-stone-700 hover:bg-stone-300 hover:text-stone-900 dark:bg-stone-800 dark:text-stone-300"
             }`}
           >
             {c.label}
@@ -404,7 +404,7 @@ export default function CollectionsEditor({
                 type="button"
                 onClick={() => deleteRow(row)}
                 disabled={busy}
-                className="rounded bg-red-100 px-3 py-1.5 text-xs text-red-700 hover:bg-red-200 disabled:opacity-50 dark:bg-red-950/60 dark:text-red-300"
+                className="rounded bg-red-100 px-3 py-1.5 text-xs text-red-700 hover:bg-red-200 hover:text-red-800 disabled:opacity-50 dark:bg-red-950/60 dark:text-red-300"
               >
                 Delete
               </button>

@@ -140,7 +140,7 @@ export default function ProjectForm({ project }: { project?: Project }) {
         </h1>
         <Link
           href="/admin/projects"
-          className="text-sm text-stone-500 underline hover:text-stone-700"
+          className="text-sm text-stone-500 underline hover:text-stone-700 dark:text-stone-400 dark:hover:text-stone-200"
         >
           Back to list
         </Link>
@@ -323,7 +323,7 @@ export default function ProjectForm({ project }: { project?: Project }) {
               ]);
               markDirty();
             }}
-            className="rounded bg-stone-200 px-3 py-1 text-xs text-stone-700 hover:bg-stone-300 dark:bg-stone-800 dark:text-stone-300"
+            className="rounded bg-stone-200 px-3 py-1 text-xs text-stone-700 hover:bg-stone-300 hover:text-stone-900 dark:bg-stone-800 dark:text-stone-300"
           >
             Add link
           </button>
@@ -369,7 +369,7 @@ export default function ProjectForm({ project }: { project?: Project }) {
                   markDirty();
                 }}
                 aria-label={`Remove link ${index + 1}`}
-                className="rounded bg-red-100 px-2 py-1 text-xs text-red-700 hover:bg-red-200 sm:col-span-1 dark:bg-red-950/60 dark:text-red-300"
+                className="rounded bg-red-100 px-2 py-1 text-xs text-red-700 hover:bg-red-200 hover:text-red-800 sm:col-span-1 dark:bg-red-950/60 dark:text-red-300"
               >
                 ✕
               </button>
@@ -390,7 +390,7 @@ export default function ProjectForm({ project }: { project?: Project }) {
               setImages((prev) => [...prev, { url: "", alt: "" }]);
               markDirty();
             }}
-            className="rounded bg-stone-200 px-3 py-1 text-xs text-stone-700 hover:bg-stone-300 dark:bg-stone-800 dark:text-stone-300"
+            className="rounded bg-stone-200 px-3 py-1 text-xs text-stone-700 hover:bg-stone-300 hover:text-stone-900 dark:bg-stone-800 dark:text-stone-300"
           >
             Add image
           </button>
@@ -424,7 +424,7 @@ export default function ProjectForm({ project }: { project?: Project }) {
                   markDirty();
                 }}
                 aria-label={`Remove image ${index + 1}`}
-                className="rounded bg-red-100 px-2 py-1 text-xs text-red-700 hover:bg-red-200 sm:col-span-1 dark:bg-red-950/60 dark:text-red-300"
+                className="rounded bg-red-100 px-2 py-1 text-xs text-red-700 hover:bg-red-200 hover:text-red-800 sm:col-span-1 dark:bg-red-950/60 dark:text-red-300"
               >
                 ✕
               </button>

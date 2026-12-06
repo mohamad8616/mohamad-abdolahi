@@ -353,7 +353,7 @@ export default function MediaLibrary({
         <button
           type="button"
           onClick={refresh}
-          className="ml-auto text-xs text-stone-500 underline hover:text-stone-700 dark:text-stone-400"
+          className="ml-auto text-xs text-stone-500 underline hover:text-stone-700 dark:text-stone-400 dark:hover:text-stone-200"
         >
           Refresh
         </button>
@@ -444,7 +444,7 @@ export default function MediaLibrary({
                   <button
                     type="button"
                     onClick={() => copyUrl(item.url)}
-                    className="rounded bg-stone-200 px-2 py-1 text-xs text-stone-700 hover:bg-stone-300 dark:bg-stone-800 dark:text-stone-300"
+                    className="rounded bg-stone-200 px-2 py-1 text-xs text-stone-700 hover:bg-stone-300 hover:text-stone-900 dark:bg-stone-800 dark:text-stone-300"
                   >
                     Copy URL
                   </button>
@@ -452,7 +452,7 @@ export default function MediaLibrary({
                     href={item.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="rounded bg-stone-200 px-2 py-1 text-xs text-stone-700 hover:bg-stone-300 dark:bg-stone-800 dark:text-stone-300"
+                    className="rounded bg-stone-200 px-2 py-1 text-xs text-stone-700 hover:bg-stone-300 hover:text-stone-900 dark:bg-stone-800 dark:text-stone-300"
                   >
                     Open
                   </a>
@@ -462,7 +462,7 @@ export default function MediaLibrary({
                       setEditingAltId(item.id);
                       setAltDraft(item.alt ?? "");
                     }}
-                    className="rounded bg-stone-200 px-2 py-1 text-xs text-stone-700 hover:bg-stone-300 dark:bg-stone-800 dark:text-stone-300"
+                    className="rounded bg-stone-200 px-2 py-1 text-xs text-stone-700 hover:bg-stone-300 hover:text-stone-900 dark:bg-stone-800 dark:text-stone-300"
                   >
                     {item.alt ? "Edit alt" : "Add alt"}
                   </button>
@@ -488,7 +488,7 @@ export default function MediaLibrary({
                     <button
                       type="button"
                       onClick={() => setConfirmingId(item.id)}
-                      className="rounded bg-red-100 px-2 py-1 text-xs text-red-700 hover:bg-red-200 dark:bg-red-950/60 dark:text-red-300"
+                      className="rounded bg-red-100 px-2 py-1 text-xs text-red-700 hover:bg-red-200 hover:text-red-800 dark:bg-red-950/60 dark:text-red-300"
                     >
                       Delete
                     </button>

@@ -85,7 +85,7 @@ export default function ContentEditor({
         </div>
         <Link
           href="/admin/content"
-          className="shrink-0 text-sm text-stone-500 underline hover:text-stone-700"
+          className="shrink-0 text-sm text-stone-500 underline hover:text-stone-700 dark:text-stone-400 dark:hover:text-stone-200"
         >
           All pages
         </Link>
