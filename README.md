@@ -96,7 +96,15 @@ pnpm dev
 
 Photo uploads stay disabled until a real `BLOB_READ_WRITE_TOKEN` is set; the
 placeholder value is rejected with an explanatory error rather than failing
-deep inside the upload call.
+deep inside the upload call. To check the token and the store in one command:
+
+```bash
+pnpm blob:probe
+```
+
+It uploads a 70-byte PNG, fetches it back over its public URL, lists it, then
+deletes it — so it proves read, write and public access all work without
+leaving anything behind.
 
 ### Admin workflow
 
@@ -105,8 +113,12 @@ deep inside the upload call.
   and it appears in the form, in the seed, and in the offline fallback.
 - **Projects** — full CRUD with slug, technologies, links, gallery and
   publish/featured flags, plus drag-free reordering.
-- **Media** — uploads to Vercel Blob, with a delete that refuses to remove an
-  image still referenced by a project or content block.
+- **Media** — multi-file upload to Vercel Blob with per-image dimensions,
+  editable alt text, search and folder filters, a running file count and total
+  size, and an "In use" badge for images already referenced on the site. Delete
+  asks for confirmation and refuses to remove a referenced image. Only alt text
+  is editable: the folder and filename are part of the blob pathname, so
+  changing them in the database would misreport where the file lives.
 - **Collections** — skills, experiences, offer cards and social links.
 
 A database outage never takes the public site down: pages fall back to the

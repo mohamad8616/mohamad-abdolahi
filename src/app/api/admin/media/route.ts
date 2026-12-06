@@ -1,9 +1,18 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { put, del } from "@vercel/blob";
+import { z } from "zod";
 import { getAdminSession } from "@/server/require-admin";
 import { prisma } from "@/server/prisma";
-import { unauthorized, badRequest, notFound, serverError } from "@/server/api";
+import { getMediaWithUsage } from "@/server/queries/media";
+import {
+  unauthorized,
+  badRequest,
+  notFound,
+  serverError,
+  formatZodError,
+  readJson,
+} from "@/server/api";
 
 /**
  * Media library backed by Vercel Blob.
@@ -22,6 +31,11 @@ const ALLOWED_TYPES = [
 
 const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
 
+/** Only the metadata we actually own can be edited; the blob itself cannot. */
+const patchSchema = z.object({
+  alt: z.string().trim().max(200).nullable().optional(),
+});
+
 /** Keep folder names safe to embed in a blob pathname. */
 function sanitizeFolder(raw: string): string {
   const cleaned = raw.replace(/[^a-z0-9-_]/gi, "").slice(0, 40);
@@ -35,14 +49,19 @@ function sanitizeFilename(raw: string): string {
   return cleaned || "file";
 }
 
+/** Reads an optional positive integer from the form data. */
+function optionalDimension(value: FormDataEntryValue | null): number | null {
+  if (value === null) return null;
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 && n < 100_000 ? n : null;
+}
+
 export async function GET() {
   const session = await getAdminSession();
   if (!session) return unauthorized();
 
   try {
-    const media = await prisma.media.findMany({
-      orderBy: { createdAt: "desc" },
-    });
+    const media = await getMediaWithUsage();
     return NextResponse.json({ data: media });
   } catch (error) {
     console.error("[media] list failed:", error);
@@ -90,19 +109,25 @@ export async function POST(request: Request) {
 
   const folder = sanitizeFolder(String(form.get("folder") ?? "misc"));
   const alt = String(form.get("alt") ?? "").trim().slice(0, 200) || null;
+  // Captured in the browser, where the image can be decoded cheaply.
+  const width = optionalDimension(form.get("width"));
+  const height = optionalDimension(form.get("height"));
+
+  let blob: Awaited<ReturnType<typeof put>>;
 
   try {
-    const blob = await put(
-      `${folder}/${sanitizeFilename(file.name)}`,
-      file,
-      {
-        // Portfolio images must be publicly viewable.
-        access: "public",
-        addRandomSuffix: true,
-        contentType: file.type,
-      },
-    );
+    blob = await put(`${folder}/${sanitizeFilename(file.name)}`, file, {
+      // Portfolio images must be publicly viewable.
+      access: "public",
+      addRandomSuffix: true,
+      contentType: file.type,
+    });
+  } catch (error) {
+    console.error("[media] blob upload failed:", error);
+    return serverError("Could not upload to Blob storage");
+  }
 
+  try {
     const media = await prisma.media.create({
       data: {
         url: blob.url,
@@ -110,6 +135,8 @@ export async function POST(request: Request) {
         filename: file.name,
         mimeType: file.type,
         size: file.size,
+        width,
+        height,
         alt,
         folder,
       },
@@ -118,8 +145,54 @@ export async function POST(request: Request) {
     revalidatePath("/", "layout");
     return NextResponse.json({ data: media }, { status: 201 });
   } catch (error) {
-    console.error("[media] upload failed:", error);
-    return serverError("Upload failed");
+    // The blob is already stored, so a database failure would leave an object
+    // nothing points at. Remove it rather than leaking storage.
+    console.error("[media] row insert failed, rolling back blob:", error);
+    await del(blob.url).catch((cleanupError) => {
+      console.error("[media] blob rollback failed:", cleanupError);
+    });
+    return serverError("Could not save the upload");
+  }
+}
+
+export async function PATCH(request: Request) {
+  const session = await getAdminSession();
+  if (!session) return unauthorized();
+
+  const { searchParams } = new URL(request.url);
+  const id = Number(searchParams.get("id"));
+
+  if (!Number.isInteger(id) || id <= 0) {
+    return badRequest("Invalid id", "INVALID_ID");
+  }
+
+  const body = await readJson(request);
+  if (body === null) return badRequest("Invalid JSON body");
+
+  const parsed = patchSchema.safeParse(body);
+  if (!parsed.success) {
+    return badRequest(formatZodError(parsed.error), "VALIDATION_ERROR");
+  }
+
+  try {
+    const existing = await prisma.media.findUnique({ where: { id } });
+    if (!existing) return notFound("Media not found");
+
+    // Only metadata is editable. `folder` and `filename` are part of the blob
+    // pathname, so changing them here would misreport where the file lives.
+    // `alt` is written only when the request actually carried the field, so an
+    // empty PATCH cannot silently clear it.
+    const media = await prisma.media.update({
+      where: { id },
+      data:
+        parsed.data.alt === undefined ? {} : { alt: parsed.data.alt },
+    });
+
+    revalidatePath("/", "layout");
+    return NextResponse.json({ data: media });
+  } catch (error) {
+    console.error("[media] update failed:", error);
+    return serverError("Could not update media");
   }
 }
 

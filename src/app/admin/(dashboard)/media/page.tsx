@@ -1,7 +1,7 @@
 import React from "react";
 import { requireAdmin } from "@/server/require-admin";
-import { prisma } from "@/server/prisma";
 import { withTimeout } from "@/server/with-timeout";
+import { getMediaWithUsage } from "@/server/queries/media";
 import MediaLibrary from "./MediaLibrary";
 import type { Media } from "@/server/media-types";
 
@@ -15,10 +15,7 @@ export default async function MediaPage() {
   let media: Media[] = [];
 
   try {
-    const rows = await withTimeout(
-      prisma.media.findMany({ orderBy: { createdAt: "desc" } }),
-      5000,
-    );
+    const rows = await withTimeout(getMediaWithUsage(), 5000);
     // DateTime is not serializable across the RSC boundary.
     media = rows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }));
   } catch (error) {

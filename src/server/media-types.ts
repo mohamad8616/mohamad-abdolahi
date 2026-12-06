@@ -16,4 +16,10 @@ export interface Media {
   alt: string | null;
   folder: string;
   createdAt: string;
+  /**
+   * How many places on the site reference this URL. Optional because the
+   * server component passes rows straight from the database, where the count
+   * has not been computed.
+   */
+  usage?: number;
 }

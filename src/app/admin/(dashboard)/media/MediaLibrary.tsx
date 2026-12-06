@@ -3,10 +3,33 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { Media } from "@/server/media-types";
 
+const ALLOWED_ACCEPT = "image/jpeg,image/png,image/webp,image/avif,image/svg+xml";
+
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+/**
+ * Decodes the image in the browser to record its intrinsic size. SVG has no
+ * meaningful pixel size here, and a decode failure is not worth blocking an
+ * upload over, so both fall back to null.
+ */
+async function readDimensions(
+  file: File,
+): Promise<{ width: number | null; height: number | null }> {
+  if (!file.type.startsWith("image/") || file.type === "image/svg+xml") {
+    return { width: null, height: null };
+  }
+  try {
+    const bitmap = await createImageBitmap(file);
+    const size = { width: bitmap.width, height: bitmap.height };
+    bitmap.close?.();
+    return size;
+  } catch {
+    return { width: null, height: null };
+  }
 }
 
 export default function MediaLibrary({
@@ -18,12 +41,23 @@ export default function MediaLibrary({
   const [folder, setFolder] = useState("misc");
   const [alt, setAlt] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [filter, setFilter] = useState("");
+
+  // Search and folder are separate filters. Sharing one piece of state made a
+  // search term hide every row, because no folder matched the typed text.
+  const [query, setQuery] = useState("");
+  const [folderFilter, setFolderFilter] = useState("");
+
+  // Ids, so a confirm dialog never goes stale against a refreshed list.
+  const [confirmingId, setConfirmingId] = useState<number | null>(null);
+  const [editingAltId, setEditingAltId] = useState<number | null>(null);
+  const [altDraft, setAltDraft] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
 
   const folders = Array.from(new Set(media.map((m) => m.folder))).sort();
+  const totalBytes = media.reduce((sum, item) => sum + item.size, 0);
 
   const refresh = useCallback(async () => {
     const res = await fetch("/api/admin/media");
@@ -44,35 +78,64 @@ export default function MediaLibrary({
     e.preventDefault();
     setError(null);
 
-    const file = fileInput.current?.files?.[0];
-    if (!file) {
-      setError("Choose a file first.");
+    const files = Array.from(fileInput.current?.files ?? []);
+    if (files.length === 0) {
+      setError("Choose at least one file.");
       return;
     }
 
     setUploading(true);
+    const uploaded: Media[] = [];
+    const failures: string[] = [];
+
     try {
-      const form = new FormData();
-      form.append("file", file);
-      form.append("folder", folder);
-      if (alt.trim()) form.append("alt", alt.trim());
+      for (const [index, file] of files.entries()) {
+        setProgress(`Uploading ${index + 1} of ${files.length} — ${file.name}`);
 
-      const res = await fetch("/api/admin/media", { method: "POST", body: form });
-      const json = await res.json();
+        const form = new FormData();
+        form.append("file", file);
+        form.append("folder", folder);
+        if (alt.trim()) form.append("alt", alt.trim());
 
-      if (!res.ok) {
-        setError(json.error ?? "Upload failed");
-        return;
+        const { width, height } = await readDimensions(file);
+        if (width && height) {
+          form.append("width", String(width));
+          form.append("height", String(height));
+        }
+
+        try {
+          const res = await fetch("/api/admin/media", {
+            method: "POST",
+            body: form,
+          });
+          const json = await res.json();
+
+          if (!res.ok) {
+            failures.push(`${file.name}: ${json.error ?? "upload failed"}`);
+            continue;
+          }
+          uploaded.push(json.data);
+        } catch {
+          failures.push(`${file.name}: network error`);
+        }
       }
 
-      setMedia((prev) => [json.data, ...prev]);
-      setAlt("");
-      if (fileInput.current) fileInput.current.value = "";
-      setNotice("Uploaded.");
-    } catch {
-      setError("Upload failed. Check your connection.");
+      if (uploaded.length > 0) {
+        setMedia((prev) => [...uploaded.reverse(), ...prev]);
+        setAlt("");
+        if (fileInput.current) fileInput.current.value = "";
+      }
+
+      if (failures.length > 0) {
+        setError(failures.join(" · "));
+      } else {
+        setNotice(
+          uploaded.length === 1 ? "Uploaded." : `Uploaded ${uploaded.length} images.`,
+        );
+      }
     } finally {
       setUploading(false);
+      setProgress(null);
     }
   }
 
@@ -86,11 +149,35 @@ export default function MediaLibrary({
     if (!res.ok) {
       const json = await res.json().catch(() => ({}));
       setError(json.error ?? "Delete failed");
+      setConfirmingId(null);
       return;
     }
 
     setMedia((prev) => prev.filter((m) => m.id !== item.id));
+    setConfirmingId(null);
     setNotice("Deleted.");
+  }
+
+  async function saveAlt(item: Media) {
+    const next = altDraft.trim();
+    setError(null);
+
+    const res = await fetch(`/api/admin/media?id=${item.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ alt: next === "" ? null : next }),
+    });
+
+    const json = await res.json().catch(() => ({}));
+
+    if (!res.ok) {
+      setError(json.error ?? "Could not save alt text");
+      return;
+    }
+
+    setMedia((prev) => prev.map((m) => (m.id === item.id ? json.data : m)));
+    setEditingAltId(null);
+    setNotice("Alt text saved.");
   }
 
   async function copyUrl(url: string) {
@@ -103,23 +190,33 @@ export default function MediaLibrary({
   }
 
   const visible = media.filter((item) => {
-    const matchesFolder = filter === "" || item.folder === filter;
+    const matchesFolder = folderFilter === "" || item.folder === folderFilter;
+    const q = query.trim().toLowerCase();
     const matchesQuery =
-      filter === "" ||
-      item.filename.toLowerCase().includes(filter.toLowerCase()) ||
-      (item.alt ?? "").toLowerCase().includes(filter.toLowerCase());
+      q === "" ||
+      item.filename.toLowerCase().includes(q) ||
+      (item.alt ?? "").toLowerCase().includes(q) ||
+      item.folder.toLowerCase().includes(q);
     return matchesFolder && matchesQuery;
   });
 
   return (
     <div>
-      <h1 className="mb-1 text-2xl font-bold text-stone-800 dark:text-stone-100">
-        Photos
-      </h1>
-      <p className="mb-6 text-sm text-stone-500 dark:text-stone-400">
-        Uploaded images go to Vercel Blob. Copy a URL to use it in a project or
-        a content field.
-      </p>
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="mb-1 text-2xl font-bold text-stone-800 dark:text-stone-100">
+            Media
+          </h1>
+          <p className="text-sm text-stone-500 dark:text-stone-400">
+            Uploaded images live in Vercel Blob. Copy a URL to use it in a
+            project or a content field.
+          </p>
+        </div>
+        <p className="text-xs text-stone-500 dark:text-stone-400">
+          {media.length} {media.length === 1 ? "file" : "files"} ·{" "}
+          {formatBytes(totalBytes)}
+        </p>
+      </div>
 
       {/* Upload */}
       <form
@@ -132,17 +229,19 @@ export default function MediaLibrary({
               htmlFor="file"
               className="mb-1 block text-sm font-medium text-stone-700 dark:text-stone-300"
             >
-              Image
+              Images
             </label>
             <input
               id="file"
               ref={fileInput}
               type="file"
+              multiple
               accept={ALLOWED_ACCEPT}
               className="w-full text-sm text-stone-600 file:mr-3 file:rounded-md file:border-0 file:bg-[#415A77] file:px-3 file:py-1.5 file:text-white dark:text-stone-300"
             />
             <p className="mt-1 text-xs text-stone-400">
-              JPG, PNG, WebP, AVIF or SVG. Max 5 MB.
+              JPG, PNG, WebP, AVIF or SVG. Max 5 MB each. Select several to
+              upload them together.
             </p>
           </div>
 
@@ -178,6 +277,9 @@ export default function MediaLibrary({
               placeholder="Describe the image"
               className="w-full rounded-md border border-stone-300 bg-transparent px-3 py-2 text-sm text-stone-800 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:outline-none dark:border-stone-700 dark:text-stone-100"
             />
+            <p className="mt-1 text-xs text-stone-400">
+              Applied to every file in this batch. Editable per image below.
+            </p>
           </div>
         </div>
 
@@ -189,6 +291,11 @@ export default function MediaLibrary({
           {uploading ? "Uploading…" : "Upload"}
         </button>
 
+        {progress && (
+          <p role="status" className="mt-3 text-xs text-stone-500 dark:text-stone-400">
+            {progress}
+          </p>
+        )}
         {error && (
           <p
             role="alert"
@@ -207,21 +314,21 @@ export default function MediaLibrary({
         )}
       </form>
 
-      {/* Filter */}
+      {/* Filters */}
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <input
           type="search"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-          placeholder="Filter by filename or alt text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search filename, alt text or folder"
           className="w-full max-w-xs rounded-md border border-stone-300 bg-transparent px-3 py-2 text-sm text-stone-800 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:outline-none dark:border-stone-700 dark:text-stone-100"
         />
         <div className="flex flex-wrap gap-1">
           <button
             type="button"
-            onClick={() => setFilter("")}
+            onClick={() => setFolderFilter("")}
             className={`rounded-full px-3 py-1 text-xs ${
-              filter === ""
+              folderFilter === ""
                 ? "bg-[#415A77] text-white"
                 : "bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-300"
             }`}
@@ -232,9 +339,9 @@ export default function MediaLibrary({
             <button
               key={f}
               type="button"
-              onClick={() => setFilter(f)}
+              onClick={() => setFolderFilter(f)}
               className={`rounded-full px-3 py-1 text-xs ${
-                filter === f
+                folderFilter === f
                   ? "bg-[#415A77] text-white"
                   : "bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-300"
               }`}
@@ -255,10 +362,12 @@ export default function MediaLibrary({
       {/* Grid */}
       {visible.length === 0 ? (
         <p className="rounded-xl border border-dashed border-stone-300 p-10 text-center text-sm text-stone-500 dark:border-stone-700">
-          No photos yet.
+          {media.length === 0
+            ? "No media yet. Upload an image to get started."
+            : "Nothing matches this filter."}
         </p>
       ) : (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {visible.map((item) => (
             <figure
               key={item.id}
@@ -282,8 +391,56 @@ export default function MediaLibrary({
                 </p>
                 <p className="text-xs text-stone-500 dark:text-stone-400">
                   {formatBytes(item.size)} · {item.folder}
+                  {item.width && item.height ? ` · ${item.width}×${item.height}` : ""}
                 </p>
-                <div className="mt-2 flex gap-2">
+
+                {typeof item.usage === "number" && item.usage > 0 && (
+                  <p className="mt-1 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                    In use ({item.usage})
+                  </p>
+                )}
+
+                {/* Alt text — editable, because it is set blind at upload time */}
+                {editingAltId === item.id ? (
+                  <div className="mt-2 flex gap-2">
+                    <input
+                      type="text"
+                      value={altDraft}
+                      autoFocus
+                      onChange={(e) => setAltDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") saveAlt(item);
+                        if (e.key === "Escape") setEditingAltId(null);
+                      }}
+                      placeholder="Describe the image"
+                      className="min-w-0 flex-1 rounded border border-stone-300 bg-transparent px-2 py-1 text-xs text-stone-800 focus:border-blue-500 focus:outline-none dark:border-stone-700 dark:text-stone-100"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => saveAlt(item)}
+                      className="rounded bg-[#415A77] px-2 py-1 text-xs text-white"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingAltId(null)}
+                      className="rounded bg-stone-200 px-2 py-1 text-xs text-stone-700 dark:bg-stone-800 dark:text-stone-300"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <p className="mt-2 truncate text-xs text-stone-500 dark:text-stone-400">
+                    {item.alt ? (
+                      item.alt
+                    ) : (
+                      <span className="italic text-stone-400">No alt text</span>
+                    )}
+                  </p>
+                )}
+
+                <div className="mt-2 flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() => copyUrl(item.url)}
@@ -291,13 +448,51 @@ export default function MediaLibrary({
                   >
                     Copy URL
                   </button>
+                  <a
+                    href={item.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="rounded bg-stone-200 px-2 py-1 text-xs text-stone-700 hover:bg-stone-300 dark:bg-stone-800 dark:text-stone-300"
+                  >
+                    Open
+                  </a>
                   <button
                     type="button"
-                    onClick={() => handleDelete(item)}
-                    className="rounded bg-red-100 px-2 py-1 text-xs text-red-700 hover:bg-red-200 dark:bg-red-950/60 dark:text-red-300"
+                    onClick={() => {
+                      setEditingAltId(item.id);
+                      setAltDraft(item.alt ?? "");
+                    }}
+                    className="rounded bg-stone-200 px-2 py-1 text-xs text-stone-700 hover:bg-stone-300 dark:bg-stone-800 dark:text-stone-300"
                   >
-                    Delete
+                    {item.alt ? "Edit alt" : "Add alt"}
                   </button>
+
+                  {confirmingId === item.id ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(item)}
+                        className="rounded bg-red-600 px-2 py-1 text-xs font-semibold text-white hover:bg-red-700"
+                      >
+                        Confirm delete
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmingId(null)}
+                        className="rounded bg-stone-200 px-2 py-1 text-xs text-stone-700 dark:bg-stone-800 dark:text-stone-300"
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmingId(item.id)}
+                      className="rounded bg-red-100 px-2 py-1 text-xs text-red-700 hover:bg-red-200 dark:bg-red-950/60 dark:text-red-300"
+                    >
+                      Delete
+                    </button>
+                  )}
                 </div>
               </figcaption>
             </figure>
@@ -307,6 +502,3 @@ export default function MediaLibrary({
     </div>
   );
 }
-
-const ALLOWED_ACCEPT =
-  "image/jpeg,image/png,image/webp,image/avif,image/svg+xml";
