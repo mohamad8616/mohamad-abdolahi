@@ -4,6 +4,15 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { Media } from "@/server/media-types";
 
 const ALLOWED_ACCEPT = "image/jpeg,image/png,image/webp,image/avif,image/svg+xml";
+const ALLOWED_TYPES = ALLOWED_ACCEPT.split(",");
+const MAX_BYTES = 5 * 1024 * 1024;
+
+/**
+ * A file chosen but not yet uploaded. `url` is an object URL created for the
+ * thumbnail and must be revoked when the item leaves the list, otherwise the
+ * browser holds the whole file in memory for the life of the tab.
+ */
+type Picked = { id: string; file: File; url: string };
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -56,8 +65,27 @@ export default function MediaLibrary({
   const [altDraft, setAltDraft] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
 
+  // Files staged for upload, with thumbnails. This is the source of truth for
+  // what gets sent, so removing a thumbnail really removes the file even
+  // though the <input> still holds the original selection.
+  const [picked, setPicked] = useState<Picked[]>([]);
+  const pickedRef = useRef<Picked[]>([]);
+
+  useEffect(() => {
+    pickedRef.current = picked;
+  }, [picked]);
+
+  // Revoke whatever is still staged when the component goes away.
+  useEffect(
+    () => () => {
+      for (const item of pickedRef.current) URL.revokeObjectURL(item.url);
+    },
+    [],
+  );
+
   const folders = Array.from(new Set(media.map((m) => m.folder))).sort();
   const totalBytes = media.reduce((sum, item) => sum + item.size, 0);
+  const pickedBytes = picked.reduce((sum, item) => sum + item.file.size, 0);
 
   const refresh = useCallback(async () => {
     const res = await fetch("/api/admin/media");
@@ -74,22 +102,90 @@ export default function MediaLibrary({
     return () => clearTimeout(timer);
   }, [notice]);
 
+  function handleFilesChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
+    // Reset immediately so picking the same file again still fires a change.
+    e.target.value = "";
+    if (files.length === 0) return;
+
+    const accepted: Picked[] = [];
+    const rejected: string[] = [];
+
+    for (const file of files) {
+      // Mirrors the server rules so the obvious cases fail here, before any
+      // bytes are sent. The server still enforces them.
+      if (!ALLOWED_TYPES.includes(file.type)) {
+        rejected.push(`${file.name}: unsupported type`);
+        continue;
+      }
+      if (file.size > MAX_BYTES) {
+        rejected.push(`${file.name}: over 5 MB`);
+        continue;
+      }
+      if (file.size === 0) {
+        rejected.push(`${file.name}: empty file`);
+        continue;
+      }
+
+      accepted.push({
+        id: `${file.name}-${file.size}-${file.lastModified}`,
+        file,
+        url: URL.createObjectURL(file),
+      });
+    }
+
+    setPicked((prev) => {
+      const seen = new Set(prev.map((p) => p.id));
+      const fresh: Picked[] = [];
+      for (const item of accepted) {
+        if (seen.has(item.id)) {
+          // Already staged: drop the duplicate URL we just created.
+          URL.revokeObjectURL(item.url);
+          continue;
+        }
+        seen.add(item.id);
+        fresh.push(item);
+      }
+      return [...prev, ...fresh];
+    });
+
+    setError(rejected.length > 0 ? rejected.join(" · ") : null);
+  }
+
+  function removePicked(id: string) {
+    setPicked((prev) => {
+      const target = prev.find((p) => p.id === id);
+      if (target) URL.revokeObjectURL(target.url);
+      return prev.filter((p) => p.id !== id);
+    });
+  }
+
+  function clearPicked() {
+    for (const item of picked) URL.revokeObjectURL(item.url);
+    setPicked([]);
+    if (fileInput.current) fileInput.current.value = "";
+  }
+
   async function handleUpload(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
 
-    const files = Array.from(fileInput.current?.files ?? []);
-    if (files.length === 0) {
+    if (picked.length === 0) {
       setError("Choose at least one file.");
       return;
     }
 
+    const files = picked.map((p) => p.file);
     setUploading(true);
     const uploaded: Media[] = [];
     const failures: string[] = [];
+    // Tracked by staged id, not filename: two files can share a name, and
+    // matching on it would drop the thumbnail of one that failed.
+    const succeeded = new Set<string>();
 
     try {
-      for (const [index, file] of files.entries()) {
+      for (const [index, item] of picked.entries()) {
+        const file = item.file;
         setProgress(`Uploading ${index + 1} of ${files.length} — ${file.name}`);
 
         const form = new FormData();
@@ -115,6 +211,7 @@ export default function MediaLibrary({
             continue;
           }
           uploaded.push(json.data);
+          succeeded.add(item.id);
         } catch {
           failures.push(`${file.name}: network error`);
         }
@@ -123,7 +220,19 @@ export default function MediaLibrary({
       if (uploaded.length > 0) {
         setMedia((prev) => [...uploaded.reverse(), ...prev]);
         setAlt("");
-        if (fileInput.current) fileInput.current.value = "";
+        // Only clear what actually went up; anything that failed stays staged
+        // with its thumbnail so it can be retried without re-selecting.
+        setPicked((prev) => {
+          const keep: Picked[] = [];
+          for (const item of prev) {
+            if (succeeded.has(item.id)) {
+              URL.revokeObjectURL(item.url);
+            } else {
+              keep.push(item);
+            }
+          }
+          return keep;
+        });
       }
 
       if (failures.length > 0) {
@@ -237,6 +346,7 @@ export default function MediaLibrary({
               type="file"
               multiple
               accept={ALLOWED_ACCEPT}
+              onChange={handleFilesChange}
               className="w-full text-sm text-stone-600 file:mr-3 file:rounded-md file:border-0 file:bg-[#415A77] file:px-3 file:py-1.5 file:text-white dark:text-stone-300"
             />
             <p className="mt-1 text-xs text-stone-400">
@@ -283,12 +393,70 @@ export default function MediaLibrary({
           </div>
         </div>
 
+        {/* Staged for upload — a thumbnail per file, removable before sending */}
+        {picked.length > 0 && (
+          <div className="mt-5 rounded-lg border border-stone-200 p-3 dark:border-stone-800">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <p className="text-xs font-medium text-stone-600 dark:text-stone-300">
+                {picked.length} {picked.length === 1 ? "image" : "images"} ready ·{" "}
+                {formatBytes(pickedBytes)}
+              </p>
+              <button
+                type="button"
+                onClick={clearPicked}
+                disabled={uploading}
+                className="text-xs text-stone-500 underline hover:text-stone-700 disabled:opacity-50 dark:text-stone-400 dark:hover:text-stone-200"
+              >
+                Clear all
+              </button>
+            </div>
+
+            <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+              {picked.map((item) => (
+                <li key={item.id} className="relative">
+                  <div className="aspect-square w-full overflow-hidden rounded-md border border-stone-200 bg-stone-100 dark:border-stone-700 dark:bg-stone-800">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={item.url}
+                      alt={item.file.name}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => removePicked(item.id)}
+                    disabled={uploading}
+                    aria-label={`Remove ${item.file.name}`}
+                    title={`Remove ${item.file.name}`}
+                    className="absolute -top-2 -right-2 flex h-5 w-5 items-center justify-center rounded-full bg-stone-900 text-xs leading-none text-white shadow hover:bg-red-600 disabled:opacity-50 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-red-600 dark:hover:text-white"
+                  >
+                    ×
+                  </button>
+                  <p
+                    className="mt-1 truncate text-[11px] text-stone-600 dark:text-stone-400"
+                    title={item.file.name}
+                  >
+                    {item.file.name}
+                  </p>
+                  <p className="text-[11px] text-stone-400 dark:text-stone-500">
+                    {formatBytes(item.file.size)}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         <button
           type="submit"
           disabled={uploading}
           className="mt-4 rounded-md bg-[#415A77] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#415A77]/90 disabled:opacity-60"
         >
-          {uploading ? "Uploading…" : "Upload"}
+          {uploading
+            ? "Uploading…"
+            : picked.length > 1
+              ? `Upload ${picked.length} images`
+              : "Upload"}
         </button>
 
         {progress && (
