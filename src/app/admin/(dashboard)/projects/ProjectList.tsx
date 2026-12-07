@@ -25,6 +25,7 @@ export default function ProjectList({
   const [projects, setProjects] = useState(initialProjects);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [reordering, setReordering] = useState(false);
 
   async function togglePublished(project: Project) {
     setError(null);
@@ -57,9 +58,9 @@ export default function ProjectList({
         }),
       });
 
-      const json = await res.json();
+      const json = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(json.error ?? "Could not update");
+        setError(json?.error ?? "Could not update");
         return;
       }
 
@@ -102,10 +103,17 @@ export default function ProjectList({
   }
 
   async function move(index: number, direction: -1 | 1) {
+    // One reorder in flight at a time: two overlapping requests each send a
+    // full id list, and whichever lands last wins — which is not necessarily
+    // the order shown here.
+    if (reordering) return;
+
     const target = index + direction;
     if (target < 0 || target >= projects.length) return;
 
     setError(null);
+    setReordering(true);
+
     const next = [...projects];
     [next[index], next[target]] = [next[target], next[index]];
     setProjects(next);
@@ -118,8 +126,8 @@ export default function ProjectList({
       });
 
       if (!res.ok) {
-        const json = await res.json().catch(() => ({}));
-        setError(json.error ?? "Could not save the order");
+        const json = await res.json().catch(() => null);
+        setError(json?.error ?? "Could not save the order");
         setProjects(projects); // revert
         return;
       }
@@ -128,6 +136,8 @@ export default function ProjectList({
     } catch {
       setError("Could not save the order.");
       setProjects(projects);
+    } finally {
+      setReordering(false);
     }
   }
 
@@ -175,7 +185,7 @@ export default function ProjectList({
                 <button
                   type="button"
                   onClick={() => move(index, -1)}
-                  disabled={index === 0}
+                  disabled={reordering || index === 0}
                   aria-label={`Move ${project.title} up`}
                   className="rounded border border-stone-300 px-2 py-1 text-xs disabled:opacity-40 dark:border-stone-700"
                 >
@@ -184,7 +194,7 @@ export default function ProjectList({
                 <button
                   type="button"
                   onClick={() => move(index, 1)}
-                  disabled={index === projects.length - 1}
+                  disabled={reordering || index === projects.length - 1}
                   aria-label={`Move ${project.title} down`}
                   className="rounded border border-stone-300 px-2 py-1 text-xs disabled:opacity-40 dark:border-stone-700"
                 >
@@ -217,6 +227,8 @@ export default function ProjectList({
                   type="button"
                   onClick={() => togglePublished(project)}
                   disabled={busyId === project.id}
+                  aria-pressed={project.published}
+                  aria-label={`Toggle visibility for ${project.title}`}
                   className={`rounded-full px-3 py-1 text-xs font-medium ${
                     project.published
                       ? "bg-green-100 text-green-800 dark:bg-green-950/60 dark:text-green-300"

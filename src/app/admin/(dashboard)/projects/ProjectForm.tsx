@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Project } from "@/server/definitions";
@@ -8,12 +8,15 @@ import type { Project } from "@/server/definitions";
 const LINK_KINDS = ["demo", "repo", "case-study", "video", "other"] as const;
 
 interface LinkDraft {
+  /** Stable identity for React, never sent to the API. */
+  key: string;
   label: string;
   url: string;
   kind: string;
 }
 
 interface ImageDraft {
+  key: string;
   url: string;
   alt: string;
 }
@@ -21,6 +24,11 @@ interface ImageDraft {
 export default function ProjectForm({ project }: { project?: Project }) {
   const router = useRouter();
   const isEdit = !!project;
+
+  // Rows are added and removed by hand, so an index is not a stable identity:
+  // deleting the first link made React reuse its DOM for the next one.
+  const rowKey = useRef(0);
+  const nextRowKey = (prefix: string) => `${prefix}-${rowKey.current++}`;
 
   const [title, setTitle] = useState(project?.title ?? "");
   const [slug, setSlug] = useState(project?.slug ?? "");
@@ -32,12 +40,20 @@ export default function ProjectForm({ project }: { project?: Project }) {
   const [featured, setFeatured] = useState(project?.featured ?? false);
   const [published, setPublished] = useState(project?.published ?? true);
   const [sortOrder, setSortOrder] = useState(project?.sortOrder ?? 0);
-  const [links, setLinks] = useState<LinkDraft[]>(
-    project?.links.map((l) => ({ label: l.label, url: l.url, kind: l.kind })) ??
-      [],
+  const [links, setLinks] = useState<LinkDraft[]>(() =>
+    (project?.links ?? []).map((l) => ({
+      key: nextRowKey("link"),
+      label: l.label,
+      url: l.url,
+      kind: l.kind,
+    })),
   );
-  const [images, setImages] = useState<ImageDraft[]>(
-    project?.images.map((i) => ({ url: i.url, alt: i.alt ?? "" })) ?? [],
+  const [images, setImages] = useState<ImageDraft[]>(() =>
+    (project?.images ?? []).map((i) => ({
+      key: nextRowKey("image"),
+      url: i.url,
+      alt: i.alt ?? "",
+    })),
   );
 
   const [createdAt, setCreatedAt] = useState(
@@ -51,6 +67,20 @@ export default function ProjectForm({ project }: { project?: Project }) {
   function markDirty() {
     setDirty(true);
   }
+
+  // The form has no autosave, so an accidental reload or a click on "Back to
+  // list" used to discard the edits without warning.
+  useEffect(() => {
+    if (!dirty) return;
+
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [dirty]);
 
   function updateLink(index: number, patch: Partial<LinkDraft>) {
     setLinks((prev) =>
@@ -110,10 +140,10 @@ export default function ProjectForm({ project }: { project?: Project }) {
         },
       );
 
-      const json = await res.json();
+      const json = await res.json().catch(() => null);
 
       if (!res.ok) {
-        setError(json.error ?? "Could not save");
+        setError(json?.error ?? `Could not save (HTTP ${res.status})`);
         return;
       }
 
@@ -319,7 +349,7 @@ export default function ProjectForm({ project }: { project?: Project }) {
             onClick={() => {
               setLinks((prev) => [
                 ...prev,
-                { label: "", url: "", kind: "demo" },
+                { key: nextRowKey("link"), label: "", url: "", kind: "demo" },
               ]);
               markDirty();
             }}
@@ -335,7 +365,7 @@ export default function ProjectForm({ project }: { project?: Project }) {
 
         <div className="space-y-3">
           {links.map((link, index) => (
-            <div key={index} className="grid gap-2 sm:grid-cols-12">
+            <div key={link.key} className="grid gap-2 sm:grid-cols-12">
               <input
                 value={link.label}
                 onChange={(e) => updateLink(index, { label: e.target.value })}
@@ -387,7 +417,10 @@ export default function ProjectForm({ project }: { project?: Project }) {
           <button
             type="button"
             onClick={() => {
-              setImages((prev) => [...prev, { url: "", alt: "" }]);
+              setImages((prev) => [
+                ...prev,
+                { key: nextRowKey("image"), url: "", alt: "" },
+              ]);
               markDirty();
             }}
             className="rounded bg-stone-200 px-3 py-1 text-xs text-stone-700 hover:bg-stone-300 hover:text-stone-900 dark:bg-stone-800 dark:text-stone-300"
@@ -402,7 +435,7 @@ export default function ProjectForm({ project }: { project?: Project }) {
 
         <div className="space-y-3">
           {images.map((image, index) => (
-            <div key={index} className="grid gap-2 sm:grid-cols-12">
+            <div key={image.key} className="grid gap-2 sm:grid-cols-12">
               <input
                 value={image.url}
                 onChange={(e) => updateImage(index, { url: e.target.value })}

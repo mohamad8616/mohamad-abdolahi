@@ -2,7 +2,6 @@
 import React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Suspense } from "react";
 import { TypeAnimation } from "react-type-animation";
 import type { ContentMap } from "@/server/queries/content";
 
@@ -11,27 +10,37 @@ const heroBtnStyle = "rounded-lg p-4 dark:ring-1 dark:ring-black";
 export default function Hero({ content }: { content: ContentMap }) {
   const c = (key: string) => content[`hero.${key}`] ?? "";
 
+  // An empty content field used to reach next/image as src="" and render a
+  // broken image (plus a console error), so the element is skipped instead.
+  const darkImage = c("imageDark");
+  const lightImage = c("imageLight");
+  const cvUrl = c("cvUrl");
+
   return (
-    <div className="gap-y-16px flex h-auto min-h-screen flex-col items-center gap-10 px-8 py-20 sm:gap-y-6 sm:px-8 md:mt-32 md:flex-row md:px-12 lg:px-20 xl:px-48">
+    <div className="flex h-auto min-h-screen flex-col items-center gap-10 px-8 py-20 sm:gap-y-6 sm:px-8 md:mt-32 md:flex-row md:px-12 lg:px-20 xl:px-48">
       <div className="h-10/12 w-10/12 rounded-md rounded-b-xl md:w-1/2">
-        <Suspense fallback={<div>Loading...</div>}>
+        {darkImage ? (
           <div className="relative">
             <Image
-              alt="Hero illustration"
+              alt="Portrait of Mohamad Abdolahi"
               width={200}
               height={400}
-              src={c("imageDark")}
+              src={darkImage}
               className="hidden w-full object-top grayscale transition-all duration-300 hover:grayscale-0 dark:block"
             />
           </div>
-        </Suspense>
-        <Suspense fallback={<div>Loading...</div>}>
-          <img
-            alt="Hero illustration"
-            src={c("imageLight")}
-            className="w-full object-top dark:hidden"
+        ) : null}
+        {lightImage ? (
+          <Image
+            alt="Portrait of Mohamad Abdolahi"
+            width={200}
+            height={400}
+            src={lightImage}
+            // h-auto keeps the file's own ratio; width/height only reserve
+            // space before the image has loaded.
+            className="h-auto w-full object-top dark:hidden"
           />
-        </Suspense>
+        ) : null}
       </div>
       {/* TEXT CONTAINER */}
       <div className="relative flex h-1/2 flex-col items-center justify-center gap-8 font-semibold md:h-full md:w-1/2">
@@ -58,15 +67,20 @@ export default function Hero({ content }: { content: ContentMap }) {
           {c("paragraph4")}
         </p>
         <div className="flex w-full gap-4">
-          <Link
-            href={c("cvUrl")}
-            className={`${heroBtnStyle} transition-[background-color, color] duration-200ms bg-[#415A77] font-semibold text-[#fff] transition duration-200 ease-in-out hover:bg-[#E0E1DD] hover:text-[#415A77]`}
-          >
-            {c("cvLabel")}
-          </Link>
+          {/* Without a URL the CV button just navigated to the current page. */}
+          {cvUrl ? (
+            <Link
+              href={cvUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`${heroBtnStyle} bg-[#415A77] font-semibold text-[#fff] transition-colors duration-200 ease-in-out hover:bg-[#E0E1DD] hover:text-[#415A77]`}
+            >
+              {c("cvLabel")}
+            </Link>
+          ) : null}
           <Link
             href="/contact"
-            className={`${heroBtnStyle} border-none bg-[#415A77] font-semibold text-[#fff] transition duration-200 ease-in-out outline-none hover:bg-[#E0E1DD] hover:text-[#415A77]`}
+            className={`${heroBtnStyle} border-none bg-[#415A77] font-semibold text-[#fff] transition-colors duration-200 ease-in-out outline-none hover:bg-[#E0E1DD] hover:text-[#415A77] focus-visible:ring-2 focus-visible:ring-yellow-600 focus-visible:ring-offset-2`}
           >
             {c("contactLabel")}
           </Link>

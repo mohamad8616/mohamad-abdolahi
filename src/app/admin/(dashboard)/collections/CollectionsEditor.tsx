@@ -96,9 +96,9 @@ export default function CollectionsEditor({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(toPayload(row)),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(json.error ?? "Could not save");
+        setError(json?.error ?? `Could not save (HTTP ${res.status})`);
         return;
       }
       router.refresh();
@@ -168,9 +168,13 @@ export default function CollectionsEditor({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(blank[active]),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(json.error ?? "Could not add");
+        setError(json?.error ?? `Could not add (HTTP ${res.status})`);
+        return;
+      }
+      if (!json?.data) {
+        setError("The item was created but the response could not be read. Reload the page.");
         return;
       }
       setItems((prev) => ({

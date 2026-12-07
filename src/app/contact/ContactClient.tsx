@@ -9,8 +9,9 @@ import type { ContentMap } from "@/server/queries/content";
 export default function ContactClient({ content }: { content: ContentMap }) {
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState(false);
+  const [sending, setSending] = useState(false);
 
-  const form = useRef(null);
+  const form = useRef<HTMLFormElement>(null);
 
   const card = (key: string) => content[`card.${key}`] ?? "";
   const copy = (key: string) => content[`form.${key}`] ?? "";
@@ -20,29 +21,45 @@ export default function ContactClient({ content }: { content: ContentMap }) {
     setError(false);
     setSuccess(false);
 
+    const serviceId = process.env.NEXT_PUBLIC_SERVICE_ID;
+    const templateId = process.env.NEXT_PUBLIC_TEMPLATE_ID;
+    const publicKey = process.env.NEXT_PUBLIC_PUBLIC_KEY;
+    const node = form.current;
+
+    // EmailJS rejects the call if any of the three is missing, and the visitor
+    // would only ever see the generic error copy. Surface the real cause.
+    if (!serviceId || !templateId || !publicKey || !node) {
+      console.error(
+        "[contact] EmailJS is not configured: NEXT_PUBLIC_SERVICE_ID, NEXT_PUBLIC_TEMPLATE_ID and NEXT_PUBLIC_PUBLIC_KEY must all be set at build time.",
+      );
+      setError(true);
+      return;
+    }
+
+    setSending(true);
     emailjs
-      .sendForm(
-        process.env.NEXT_PUBLIC_SERVICE_ID,
-        process.env.NEXT_PUBLIC_TEMPLATE_ID,
-        form.current,
-        process.env.NEXT_PUBLIC_PUBLIC_KEY,
-      )
+      .sendForm(serviceId, templateId, node, publicKey)
       .then(
         () => {
           setSuccess(true);
-          form.current.reset();
+          node.reset();
         },
         () => {
           setError(true);
         },
-      );
+      )
+      .finally(() => setSending(false));
   };
 
   // Digits only, so a stored "+98 933…" still produces a valid wa.me link.
   const whatsappDigits = card("whatsapp").replace(/\D/g, "");
+  const email = card("email");
 
   return (
-    <PageShell className="h-[650px] w-full max-w-screen overflow-hidden py-20">
+    // min-h instead of a fixed 650px + overflow-hidden: the card and the form
+    // are taller than that at every breakpoint, so the submit button used to be
+    // clipped with no way to scroll to it.
+    <PageShell className="min-h-[650px] w-full py-20">
       <div className="mb-20 flex h-full w-full items-center justify-center bg-stone-200 px-1 sm:px-4 md:px-12 lg:px-20 xl:px-48 dark:bg-transparent">
         <div className="mx-6 flex h-full w-full flex-col items-center justify-center space-y-12 py-16 text-3xl md:mx-0 md:text-5xl lg:text-6xl">
           <div className="flex w-full flex-col items-stretch justify-between gap-10 lg:flex-row">
@@ -59,19 +76,28 @@ export default function ContactClient({ content }: { content: ContentMap }) {
                   aria-hidden="true"
                 />
                 <span className="sr-only">WhatsApp:</span>
-                <a
-                  href={`https://wa.me/${whatsappDigits}`}
-                  className="hover:text-blue-500 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:outline-none"
-                >
-                  (Click): {card("whatsappLabel")}
-                </a>
+                {/* An empty number would otherwise produce a link to wa.me/ */}
+                {whatsappDigits ? (
+                  <a
+                    href={`https://wa.me/${whatsappDigits}`}
+                    className="hover:text-blue-500 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:outline-none"
+                  >
+                    (Click): {card("whatsappLabel")}
+                  </a>
+                ) : (
+                  <span>{card("whatsappLabel")}</span>
+                )}
               </p>
-              <a
-                href={`mailto:${card("email")}`}
-                className="text-lg text-gray-600 hover:text-blue-500 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:outline-none dark:text-gray-400"
-              >
-                @ {card("email")}
-              </a>
+              {/* An empty address would render a "mailto:" that opens a blank
+                  draft, so the line is dropped entirely instead. */}
+              {email ? (
+                <a
+                  href={`mailto:${email}`}
+                  className="text-lg text-gray-600 hover:text-blue-500 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:outline-none dark:text-gray-400"
+                >
+                  @ {email}
+                </a>
+              ) : null}
             </div>
             <form
               onSubmit={sendEmail}
@@ -102,15 +128,18 @@ export default function ContactClient({ content }: { content: ContentMap }) {
                 id="user_email"
                 name="user_email"
                 type="email"
-                placeholder="’example@example.com’"
+                placeholder="example@example.com"
                 className="mb-6 w-full rounded-md border border-gray-300 bg-transparent p-2 text-gray-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:outline-none dark:border-gray-600 dark:text-gray-300"
                 required
               />
               <button
                 type="submit"
-                className="w-full rounded-md bg-blue-500 p-3 text-lg font-semibold text-white transition-colors hover:bg-blue-600 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:outline-none"
+                // Without this a second click sent a second email.
+                disabled={sending}
+                aria-busy={sending}
+                className="w-full rounded-md bg-blue-500 p-3 text-lg font-semibold text-white transition-colors hover:bg-blue-600 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {copy("submitLabel")}
+                {sending ? "Sending…" : copy("submitLabel")}
               </button>
               {success && (
                 <p

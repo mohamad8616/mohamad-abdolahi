@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import type { Experience } from "@/server/definitions";
 
 interface ExperiencesProps {
-  experienceRef?: React.RefObject<HTMLDivElement> | null;
+  experienceRef?: React.RefObject<HTMLDivElement | null> | null;
   isExperienceRefInView?: boolean;
   heading: string;
   experiences: Experience[];
@@ -22,8 +22,10 @@ function ExperienceCard({ job }: { job: Experience }) {
     <>
       <div className={titleStyle}>{job.jobTitle}</div>
       <div className={descStyle}>
-        {job.jobDesc.map((line) => (
-          <p key={line}>{line}</p>
+        {job.jobDesc.map((line, index) => (
+          // Bullets are free text and can repeat ("Built and shipped the X"
+          // twice), so the index is part of the key.
+          <p key={`${index}-${line}`}>{line}</p>
         ))}
       </div>
       <div className={dateStyle}>{job.jobDate}</div>
@@ -43,14 +45,15 @@ export default function Experiences({
       className="flex flex-col justify-center gap-12 pb-48"
       ref={experienceRef}
     >
-      <motion.h1
+      {/* h2: the biography heading owns the h1 on this page. */}
+      <motion.h2
         initial={{ x: "-300px" }}
         animate={isExperienceRefInView ? { x: "0" } : {}}
         transition={{ delay: 0.2 }}
         className="text-2xl font-bold"
       >
         {heading}
-      </motion.h1>
+      </motion.h2>
 
       <motion.div
         initial={{ x: "-300px" }}

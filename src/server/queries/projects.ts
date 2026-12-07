@@ -1,5 +1,10 @@
 import { prisma } from "@/server/prisma";
-import { withTimeout } from "@/server/with-timeout";
+import {
+  DB_TIMEOUT_MS,
+  isDbTimeout,
+  withTimeout,
+} from "@/server/with-timeout";
+import { logOnce } from "@/server/log-once";
 import { items as fallbackProjects } from "../../../prisma/seed-data";
 import type { Project, ProjectSeed } from "@/server/definitions";
 
@@ -71,8 +76,13 @@ export async function getProjects(): Promise<Project[]> {
       createdAt: row.createdAt.getTime(),
     }));
   } catch (error) {
-    console.error(
-      "Database query failed, serving fallback projects:",
+    const slow = isDbTimeout(error);
+    logOnce(
+      `projects:list:${slow ? "timeout" : "error"}`,
+      slow ? "warn" : "error",
+      slow
+        ? `[projects] database did not answer within ${DB_TIMEOUT_MS}ms — serving the bundled seed projects. Raise DB_TIMEOUT_MS if the connection is merely slow.`
+        : "[projects] query failed — serving the bundled seed projects:",
       error instanceof Error ? error.message : error,
     );
 

@@ -44,7 +44,7 @@ function Navbar({
         <div className="hidden w-full flex-auto justify-end gap-4 md:flex">
           {/* LINK ITEMS */}
           {links.map((link) => (
-            <NavLinks key={link.title} link={link} />
+            <NavLinks key={link.href} link={link} />
           ))}
         </div>
         <div className="justify-center md:hidden lg:flex xl:w-1/3"></div>

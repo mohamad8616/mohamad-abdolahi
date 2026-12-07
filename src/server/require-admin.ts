@@ -46,12 +46,29 @@ export async function getAdminSession() {
  * P1001 while the database is unreachable). Letting that escape would turn
  * "unauthenticated" into "500", so every caller sees a missing session
  * instead and applies its own deny path.
+ *
+ * Next's own control-flow errors are re-thrown, though: `headers()` signals
+ * "this route cannot be prerendered" with a DYNAMIC_SERVER_USAGE error, and
+ * swallowing that made the build try to render admin routes statically (and
+ * log a bogus "session lookup failed" every time).
  */
 async function readSession() {
   try {
     return await auth.api.getSession({ headers: await headers() });
   } catch (error) {
+    if (isNextControlFlowError(error)) throw error;
     console.error("[auth] session lookup failed:", error);
     return null;
   }
+}
+
+function isNextControlFlowError(error: unknown): boolean {
+  const digest = (error as { digest?: unknown } | null)?.digest;
+  if (typeof digest !== "string") return false;
+
+  return (
+    digest === "DYNAMIC_SERVER_USAGE" ||
+    digest.startsWith("NEXT_REDIRECT") ||
+    digest.startsWith("NEXT_HTTP_ERROR_FALLBACK")
+  );
 }

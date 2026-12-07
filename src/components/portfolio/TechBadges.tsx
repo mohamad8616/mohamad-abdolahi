@@ -64,8 +64,10 @@ export default function TechBadges({
 
   return (
     <div className="flex flex-wrap gap-2">
-      {parseTechnologies(technologies).map((tech) => (
-        <span key={tech} className={badgeStyle}>
+      {parseTechnologies(technologies).map((tech, index) => (
+        // Technologies can repeat ("React" listed twice), so the label alone is
+        // not a unique key.
+        <span key={`${index}-${tech}`} className={badgeStyle}>
           {variant === "overlay" && techIcons[tech.toLowerCase()]}
           <span>{tech}</span>
         </span>

@@ -12,7 +12,9 @@ async function safeRead(
   read: () => Promise<CollectionItem[]>,
 ): Promise<CollectionItem[]> {
   try {
-    return await withTimeout(read(), 5000);
+    // No explicit budget: every read shares DB_TIMEOUT_MS, so a slow link has
+    // one place to tune instead of six.
+    return await withTimeout(read());
   } catch (error) {
     console.error("[collections] page query failed:", error);
     return [];

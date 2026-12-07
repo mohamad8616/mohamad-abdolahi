@@ -19,10 +19,16 @@ export const auth = betterAuth({
   // a missing secret fails loudly rather than falling back to a default.
   secret: process.env.BETTER_AUTH_SECRET ?? process.env.AUTH_SECRET,
   baseURL: process.env.BETTER_AUTH_URL,
+  // Only origins this deployment actually serves. `https://*.vercel.app` used
+  // to be here, which trusted *every* deployment on the platform — anyone can
+  // publish one — as a valid origin for auth requests. Preview deployments can
+  // opt back in by naming their origin explicitly.
   trustedOrigins: [
-    "http://localhost:3000",
-    "https://coffeedev.ir",
-    "https://*.vercel.app",
+    ...(process.env.BETTER_AUTH_URL ? [process.env.BETTER_AUTH_URL] : []),
+    ...(process.env.BETTER_AUTH_TRUSTED_ORIGIN
+      ? [process.env.BETTER_AUTH_TRUSTED_ORIGIN]
+      : []),
+    ...(process.env.NODE_ENV === "production" ? [] : ["http://localhost:3000"]),
   ],
 
   emailAndPassword: {

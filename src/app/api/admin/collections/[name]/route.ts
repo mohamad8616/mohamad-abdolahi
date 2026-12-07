@@ -9,6 +9,8 @@ import {
   notFound,
   serverError,
   formatZodError,
+  isUniqueViolation,
+  jsonError,
   readJson,
 } from "@/server/api";
 
@@ -141,6 +143,16 @@ export async function POST(
   } catch (error) {
     if (error instanceof ValidationError) {
       return badRequest(formatZodError(error.zodError), "VALIDATION_ERROR");
+    }
+    // Skill.name is @unique, so adding two items without renaming the first
+    // (both default to "New skill") used to answer 500 "Could not create item"
+    // with nothing the admin could act on.
+    if (isUniqueViolation(error)) {
+      return jsonError(
+        "An item with that name already exists. Rename the existing one first.",
+        "DUPLICATE",
+        409,
+      );
     }
     console.error(`[collections] create ${name} failed:`, error);
     return serverError("Could not create item");

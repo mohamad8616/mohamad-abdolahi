@@ -88,10 +88,16 @@ export default function MediaLibrary({
   const pickedBytes = picked.reduce((sum, item) => sum + item.file.size, 0);
 
   const refresh = useCallback(async () => {
-    const res = await fetch("/api/admin/media");
-    if (res.ok) {
+    try {
+      const res = await fetch("/api/admin/media");
+      if (!res.ok) {
+        setError("Could not reload the library.");
+        return;
+      }
       const json = await res.json();
       setMedia(json.data);
+    } catch {
+      setError("Could not reload the library. Check your connection.");
     }
   }, []);
 
@@ -153,11 +159,11 @@ export default function MediaLibrary({
   }
 
   function removePicked(id: string) {
-    setPicked((prev) => {
-      const target = prev.find((p) => p.id === id);
-      if (target) URL.revokeObjectURL(target.url);
-      return prev.filter((p) => p.id !== id);
-    });
+    // Revoked outside the updater: React can run an updater more than once
+    // (StrictMode), and a state updater must not carry side effects.
+    const target = picked.find((p) => p.id === id);
+    if (target) URL.revokeObjectURL(target.url);
+    setPicked((prev) => prev.filter((p) => p.id !== id));
   }
 
   function clearPicked() {
@@ -222,17 +228,10 @@ export default function MediaLibrary({
         setAlt("");
         // Only clear what actually went up; anything that failed stays staged
         // with its thumbnail so it can be retried without re-selecting.
-        setPicked((prev) => {
-          const keep: Picked[] = [];
-          for (const item of prev) {
-            if (succeeded.has(item.id)) {
-              URL.revokeObjectURL(item.url);
-            } else {
-              keep.push(item);
-            }
-          }
-          return keep;
-        });
+        for (const item of picked) {
+          if (succeeded.has(item.id)) URL.revokeObjectURL(item.url);
+        }
+        setPicked((prev) => prev.filter((item) => !succeeded.has(item.id)));
       }
 
       if (failures.length > 0) {
@@ -251,42 +250,56 @@ export default function MediaLibrary({
   async function handleDelete(item: Media) {
     setError(null);
 
-    const res = await fetch(`/api/admin/media?id=${item.id}`, {
-      method: "DELETE",
-    });
+    // A rejected fetch used to escape as an unhandled promise, leaving the
+    // confirm buttons stuck with no feedback.
+    try {
+      const res = await fetch(`/api/admin/media?id=${item.id}`, {
+        method: "DELETE",
+      });
 
-    if (!res.ok) {
-      const json = await res.json().catch(() => ({}));
-      setError(json.error ?? "Delete failed");
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        setError(json.error ?? "Delete failed");
+        return;
+      }
+
+      setMedia((prev) => prev.filter((m) => m.id !== item.id));
+      setNotice("Deleted.");
+    } catch {
+      setError("Delete failed. Check your connection.");
+    } finally {
       setConfirmingId(null);
-      return;
     }
-
-    setMedia((prev) => prev.filter((m) => m.id !== item.id));
-    setConfirmingId(null);
-    setNotice("Deleted.");
   }
 
   async function saveAlt(item: Media) {
     const next = altDraft.trim();
     setError(null);
 
-    const res = await fetch(`/api/admin/media?id=${item.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ alt: next === "" ? null : next }),
-    });
+    try {
+      const res = await fetch(`/api/admin/media?id=${item.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ alt: next === "" ? null : next }),
+      });
 
-    const json = await res.json().catch(() => ({}));
+      const json = await res.json().catch(() => ({}));
 
-    if (!res.ok) {
-      setError(json.error ?? "Could not save alt text");
-      return;
+      if (!res.ok) {
+        setError(json.error ?? "Could not save alt text");
+        return;
+      }
+      if (!json?.data) {
+        setError("Saved, but the response could not be read. Reload the page.");
+        return;
+      }
+
+      setMedia((prev) => prev.map((m) => (m.id === item.id ? json.data : m)));
+      setEditingAltId(null);
+      setNotice("Alt text saved.");
+    } catch {
+      setError("Could not save alt text. Check your connection.");
     }
-
-    setMedia((prev) => prev.map((m) => (m.id === item.id ? json.data : m)));
-    setEditingAltId(null);
-    setNotice("Alt text saved.");
   }
 
   async function copyUrl(url: string) {

@@ -40,7 +40,10 @@ function TransitionProvider({
           animate={{ opacity: 0 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.8, ease: easeOut }}
-          className="fixed top-0 right-0 bottom-0 left-0 z-50 m-auto h-fit w-fit cursor-default text-8xl text-stone-800 dark:text-stone-200"
+          // Decorative route label. It covers the viewport for the length of the
+          // fade, so it must not swallow clicks or be read out.
+          aria-hidden="true"
+          className="pointer-events-none fixed top-0 right-0 bottom-0 left-0 z-50 m-auto h-fit w-fit cursor-default text-8xl text-stone-800 dark:text-stone-200"
         >
           {pathName.slice(1)}
         </motion.div>

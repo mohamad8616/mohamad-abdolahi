@@ -49,3 +49,18 @@ export async function readJson(request: Request): Promise<unknown | null> {
     return null;
   }
 }
+
+/**
+ * True for Prisma's unique-constraint violation (P2002).
+ *
+ * Checked structurally rather than with `instanceof` so the route handlers do
+ * not have to import the Prisma error class into the bundle.
+ */
+export function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: unknown }).code === "P2002"
+  );
+}

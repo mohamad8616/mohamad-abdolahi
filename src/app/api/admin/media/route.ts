@@ -229,8 +229,17 @@ export async function DELETE(request: Request) {
       );
     }
 
-    // Delete the blob first: a leftover DB row is recoverable, a lost blob is not.
-    await del(media.pathname);
+    // The row is removed even when the blob is already gone: deleting the blob
+    // first meant a missing object left a row that could never be deleted from
+    // the library. A surviving blob costs storage; a stuck row costs the admin.
+    try {
+      await del(media.pathname);
+    } catch (blobError) {
+      console.error(
+        "[media] blob delete failed, removing the row anyway:",
+        blobError,
+      );
+    }
     await prisma.media.delete({ where: { id } });
 
     revalidatePath("/", "layout");

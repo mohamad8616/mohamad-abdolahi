@@ -19,11 +19,22 @@ export default function AdminLoginForm() {
     setError(null);
     setPending(true);
 
-    const { error: signInError } = await signIn.email({
-      email,
-      password,
-      rememberMe: true,
-    });
+    // A rejected promise (offline, 5xx, DNS) used to escape unhandled and leave
+    // `pending` true forever, so the button stayed disabled on "Signing in…".
+    let signInError: unknown;
+    try {
+      const result = await signIn.email({
+        email,
+        password,
+        rememberMe: true,
+      });
+      signInError = result.error;
+    } catch (cause) {
+      console.error("[admin] sign in request failed:", cause);
+      setError("Could not reach the server. Check your connection and retry.");
+      setPending(false);
+      return;
+    }
 
     if (signInError) {
       // Deliberately vague: never reveal whether the email exists.

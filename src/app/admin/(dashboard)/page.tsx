@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 async function countSafely(fn: () => Promise<number>) {
   try {
-    return await withTimeout(fn(), 5000);
+    return await withTimeout(fn());
   } catch {
     return null;
   }

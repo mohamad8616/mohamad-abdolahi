@@ -1,5 +1,10 @@
 import { prisma } from "@/server/prisma";
-import { withTimeout } from "@/server/with-timeout";
+import {
+  DB_TIMEOUT_MS,
+  isDbTimeout,
+  withTimeout,
+} from "@/server/with-timeout";
+import { logOnce } from "@/server/log-once";
 import { experiences as fallbackExperiences } from "../../../prisma/seed-data";
 import type {
   Experience,
@@ -107,8 +112,13 @@ async function readCollection<T>(
   try {
     return await withTimeout(read());
   } catch (error) {
-    console.error(
-      `[collections] Database unreachable for "${label}", serving defaults:`,
+    const slow = isDbTimeout(error);
+    logOnce(
+      `collections:${label}:${slow ? "timeout" : "error"}`,
+      slow ? "warn" : "error",
+      slow
+        ? `[collections] database did not answer within ${DB_TIMEOUT_MS}ms for "${label}" — serving the bundled defaults. Raise DB_TIMEOUT_MS if the connection is merely slow.`
+        : `[collections] query failed for "${label}" — serving the bundled defaults:`,
       error instanceof Error ? error.message : error,
     );
     return fallback;

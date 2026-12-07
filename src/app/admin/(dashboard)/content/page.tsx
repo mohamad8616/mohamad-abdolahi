@@ -12,7 +12,6 @@ async function getCounts(): Promise<Record<string, number>> {
   try {
     const rows = await withTimeout(
       prisma.contentBlock.findMany({ select: { page: true } }),
-      5000,
     );
 
     const counts: Record<string, number> = {};

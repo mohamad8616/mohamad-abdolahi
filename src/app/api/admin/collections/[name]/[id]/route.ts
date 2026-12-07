@@ -9,6 +9,8 @@ import {
   notFound,
   serverError,
   formatZodError,
+  isUniqueViolation,
+  jsonError,
   readJson,
 } from "@/server/api";
 
@@ -112,6 +114,14 @@ export async function PATCH(
   } catch (error) {
     if (error instanceof ValidationError) {
       return badRequest(formatZodError(error.zodError), "VALIDATION_ERROR");
+    }
+    // Renaming a skill onto a name that already exists (Skill.name is @unique).
+    if (isUniqueViolation(error)) {
+      return jsonError(
+        "Another item already uses that name.",
+        "DUPLICATE",
+        409,
+      );
     }
     console.error(`[collections] update ${name}/${id} failed:`, error);
     return serverError("Could not update item");

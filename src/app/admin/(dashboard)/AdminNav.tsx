@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "@/lib/auth-client";
@@ -16,9 +16,19 @@ const navItems = [
 export default function AdminNav({ userEmail }: { userEmail: string }) {
   const pathname = usePathname();
   const router = useRouter();
+  const [signOutFailed, setSignOutFailed] = useState(false);
 
   async function handleSignOut() {
-    await signOut({});
+    setSignOutFailed(false);
+    try {
+      await signOut({});
+    } catch (error) {
+      // Staying put is the right outcome: navigating to the login page while
+      // the session is still valid just bounces back through the middleware.
+      console.error("[admin] sign out failed:", error);
+      setSignOutFailed(true);
+      return;
+    }
     router.replace("/admin/login");
     router.refresh();
   }
@@ -34,7 +44,10 @@ export default function AdminNav({ userEmail }: { userEmail: string }) {
         </p>
       </div>
 
-      <nav className="flex flex-row gap-1 overflow-x-auto p-3 md:flex-col">
+      <nav
+        aria-label="Dashboard sections"
+        className="flex flex-row gap-1 overflow-x-auto p-3 md:flex-col"
+      >
         {navItems.map((item) => {
           const active = item.exact
             ? pathname === item.href
@@ -44,6 +57,7 @@ export default function AdminNav({ userEmail }: { userEmail: string }) {
             <Link
               key={item.href}
               href={item.href}
+              aria-current={active ? "page" : undefined}
               className={`shrink-0 rounded-md px-3 py-2 text-sm transition-colors ${
                 active
                   ? "bg-[#415A77] font-semibold text-white"
@@ -56,7 +70,9 @@ export default function AdminNav({ userEmail }: { userEmail: string }) {
         })}
       </nav>
 
-      <div className="mt-auto hidden border-t border-stone-200 p-3 md:block dark:border-stone-800">
+      {/* Not `hidden md:block`: on a phone that removed the only way to sign
+          out of the dashboard. */}
+      <div className="mt-auto border-t border-stone-200 p-3 dark:border-stone-800">
         <Link
           href="/"
           className="mb-2 block rounded-md px-3 py-2 text-sm text-stone-600 hover:bg-stone-100 dark:text-stone-400 dark:hover:bg-stone-800"
@@ -70,6 +86,11 @@ export default function AdminNav({ userEmail }: { userEmail: string }) {
         >
           Sign out
         </button>
+        {signOutFailed && (
+          <p role="alert" className="mt-2 px-3 text-xs text-red-600">
+            Could not sign out. Try again.
+          </p>
+        )}
       </div>
     </aside>
   );

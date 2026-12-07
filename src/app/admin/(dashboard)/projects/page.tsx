@@ -23,7 +23,6 @@ export default async function ProjectsPage() {
           images: { orderBy: { sortOrder: "asc" } },
         },
       }),
-      5000,
     );
 
     projects = rows.map((row) => ({ ...row, createdAt: row.createdAt.getTime() }));

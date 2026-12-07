@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { PageDef } from "@/server/content/registry";
@@ -24,6 +24,20 @@ export default function ContentEditor({
   const dirty = Object.keys(values).some(
     (key) => values[key] !== initialValues[key],
   );
+
+  // Nothing autosaves here, so warn before a reload or a tab close discards
+  // the edits — `dirty` was already tracked but never acted on.
+  useEffect(() => {
+    if (!dirty) return;
+
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [dirty]);
 
   function setField(id: string, value: string) {
     setValues((prev) => ({ ...prev, [id]: value }));
@@ -61,9 +75,11 @@ export default function ContentEditor({
         body: JSON.stringify({ blocks }),
       });
 
-      const json = await res.json();
+      // Parsed defensively: a 5xx with an HTML body makes res.json() throw,
+      // which used to be reported as "check your connection".
+      const json = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(json.error ?? "Could not save");
+        setError(json?.error ?? `Could not save (HTTP ${res.status})`);
         return;
       }
 

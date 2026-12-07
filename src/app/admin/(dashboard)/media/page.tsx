@@ -15,7 +15,7 @@ export default async function MediaPage() {
   let media: Media[] = [];
 
   try {
-    const rows = await withTimeout(getMediaWithUsage(), 5000);
+    const rows = await withTimeout(getMediaWithUsage());
     // DateTime is not serializable across the RSC boundary.
     media = rows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }));
   } catch (error) {
