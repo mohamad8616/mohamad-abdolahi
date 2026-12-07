@@ -83,20 +83,24 @@ export async function PUT(
     }
   }
 
-  const rejected: string[] = [];
+  // Rows for fields the registry no longer declares are dropped rather than
+  // rejected. Renaming or removing a field leaves its old rows behind, and a
+  // 400 for those made the whole page unsavable until the row was deleted by
+  // hand. Dropping still guarantees a crafted request cannot write a row for
+  // an arbitrary key.
+  const ignored: string[] = [];
   const writes = parsed.data.blocks.filter((block) => {
     const id = `${block.section}.${block.key}`;
     if (!allowed.has(id)) {
-      rejected.push(id);
+      ignored.push(id);
       return false;
     }
     return true;
   });
 
-  if (rejected.length > 0) {
-    return badRequest(
-      `Unknown fields: ${rejected.join(", ")}`,
-      "UNKNOWN_FIELD",
+  if (ignored.length > 0) {
+    console.warn(
+      `[content] ignored ${ignored.length} field(s) not declared for page "${page}": ${ignored.join(", ")}`,
     );
   }
 
@@ -128,7 +132,9 @@ export async function PUT(
     );
 
     revalidatePath("/", "layout");
-    return NextResponse.json({ data: { page, updated: writes.length } });
+    return NextResponse.json({
+      data: { page, updated: writes.length, ignored },
+    });
   } catch (error) {
     console.error("[content] save failed:", error);
     return serverError("Could not save content");

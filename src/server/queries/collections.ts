@@ -95,8 +95,9 @@ const fallbackSocials: SocialLink[] = [
 /**
  * Shared read helper for the collection tables.
  *
- * Each collection falls back to its bundled defaults when the database is
- * unreachable, matching the behaviour of getProjects and getPageContent.
+ * Only a failed read falls back to the bundled defaults. An empty table is a
+ * legitimate state — the admin can delete every row — and must stay empty;
+ * treating "no rows" as "seed has not run" made deleted items reappear.
  */
 async function readCollection<T>(
   label: string,
@@ -104,10 +105,7 @@ async function readCollection<T>(
   fallback: T[],
 ): Promise<T[]> {
   try {
-    const rows = await withTimeout(read());
-    // An empty table means the seed has not run yet — serve the defaults
-    // rather than rendering an empty section.
-    return rows.length > 0 ? rows : fallback;
+    return await withTimeout(read());
   } catch (error) {
     console.error(
       `[collections] Database unreachable for "${label}", serving defaults:`,

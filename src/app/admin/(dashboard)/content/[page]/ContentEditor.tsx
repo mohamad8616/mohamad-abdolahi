@@ -36,14 +36,23 @@ export default function ContentEditor({
     setSaved(false);
     setSaving(true);
 
-    const blocks = Object.entries(values).map(([id, value]) => {
-      const separator = id.indexOf(".");
-      return {
-        section: id.slice(0, separator),
-        key: id.slice(separator + 1),
-        value,
-      };
-    });
+    // Only the fields this page still declares. `values` is seeded from every
+    // row the database holds for the page, including rows left behind by a
+    // field that has since been renamed or removed from the registry; posting
+    // those back made the route reject the entire save, so one stale row could
+    // make a page permanently unsavable from here.
+    const declared = new Set(
+      pageDef.sections.flatMap((section) =>
+        section.fields.map((field) => `${section.section}.${field.key}`),
+      ),
+    );
+
+    const blocks = Object.entries(values)
+      .filter(([id]) => declared.has(id))
+      .map(([id, value]) => {
+        const [section, ...rest] = id.split(".");
+        return { section, key: rest.join("."), value };
+      });
 
     try {
       const res = await fetch(`/api/admin/content/${pageDef.page}`, {

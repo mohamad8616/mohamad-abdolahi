@@ -7,6 +7,9 @@ export const metadata = {
   description: "Get in touch.",
 };
 
+// Per request: the card details and form labels are editable content.
+export const dynamic = "force-dynamic";
+
 // Server Component: reads the editable copy, the client half owns the EmailJS
 // form state.
 export default async function ContactPage() {

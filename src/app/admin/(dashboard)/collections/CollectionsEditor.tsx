@@ -57,12 +57,15 @@ export default function CollectionsEditor({
       case "experiences":
         return {
           jobTitle: String(row.jobTitle ?? ""),
-          jobDesc: Array.isArray(row.jobDesc)
-            ? row.jobDesc
-            : String(row.jobDesc ?? "")
-                .split("\n")
-                .map((l) => l.trim())
-                .filter(Boolean),
+          // The textarea draft is a raw string; a saved row is already an
+          // array. Both are normalised to one clean bullet per line here.
+          jobDesc: (
+            Array.isArray(row.jobDesc)
+              ? row.jobDesc
+              : String(row.jobDesc ?? "").split("\n")
+          )
+            .map((line) => line.trim())
+            .filter(Boolean),
           jobDate: String(row.jobDate ?? ""),
           jobCompany: row.jobCompany ? String(row.jobCompany) : null,
           sortOrder: Number(row.sortOrder) || 0,
@@ -313,14 +316,11 @@ export default function CollectionsEditor({
                       ? row.jobDesc.join("\n")
                       : String(row.jobDesc ?? "")
                   }
-                  onChange={(e) =>
-                    setRow(row.id, {
-                      jobDesc: e.target.value
-                        .split("\n")
-                        .map((l) => l.trim())
-                        .filter(Boolean),
-                    })
-                  }
+                  // Kept as the raw text while editing. Splitting on "\n" and
+                  // filtering empty lines here erased the newline on every
+                  // keystroke, so a second bullet could never be typed; the
+                  // string is turned back into an array by toPayload on save.
+                  onChange={(e) => setRow(row.id, { jobDesc: e.target.value })}
                   placeholder="One bullet per line"
                   aria-label="Responsibilities"
                   className={inputClass}

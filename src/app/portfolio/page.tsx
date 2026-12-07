@@ -5,6 +5,10 @@ import { GoArrowDown } from "react-icons/go";
 import { getProjects } from "@/server/queries/projects";
 import { getPageContent } from "@/server/queries/content";
 
+// Per request: shares the same data path as the home page, so the same
+// build-time prerender problem applied here.
+export const dynamic = "force-dynamic";
+
 // Server Component: shares the same data path as the home page.
 async function PortfolioPage() {
   const [projects, content] = await Promise.all([

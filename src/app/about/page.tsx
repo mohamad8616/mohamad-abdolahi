@@ -8,6 +8,11 @@ export const metadata = {
   description: "Biography, experience and skills.",
 };
 
+// Per request, for the same reason as the home page: the copy and the lists
+// come from the database, so a build-time prerender would freeze whatever was
+// readable (or the fallback) at build time.
+export const dynamic = "force-dynamic";
+
 // Server Component: fetches copy and lists, then hands them to the client
 // shell that owns the scroll-linked animation.
 export default async function AboutPage() {

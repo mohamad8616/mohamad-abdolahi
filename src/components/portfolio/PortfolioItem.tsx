@@ -26,7 +26,11 @@ export default function PortfolioItem({ item }: { item: Project }) {
   const showLiveDemo = !!demoLink && !demoLink.url.includes("coffeedev.ir");
 
   return (
-    <div className="flex h-screen w-screen items-center justify-center">
+    // One slide = an equal share of the gallery strip, which is sized to
+    // `count` windows in Portfolio, so every slide is exactly one window wide.
+    // `min-w-0` stops long content from stretching its own slide and throwing
+    // the slide count off the scroll offset.
+    <div className="flex h-screen flex-1 min-w-0 items-center justify-center">
       <div className="flex h-4/5 w-11/12 items-center justify-center gap-2 bg-gradient-to-r from-sky-200 to-purple-200 px-4 text-white dark:bg-none">
         <div className="relative mt-16 flex h-full w-full flex-col items-center justify-between gap-y-5 overflow-hidden rounded-lg py-20 sm:w-3/4 md:w-10/12">
           <h1 className="bg-gradient-to-r from-blue-400 to-purple-500 bg-clip-text text-2xl font-bold text-transparent md:text-4xl lg:text-5xl">

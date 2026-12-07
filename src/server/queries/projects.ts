@@ -46,8 +46,9 @@ export function slugify(input: string): string {
  * Server-only data access for projects.
  *
  * The page renders on the server with the data already in hand, so there is
- * no client fetch and no loading gap. The fallback keeps the site usable when
- * the database is unreachable.
+ * no client fetch and no loading gap. The seed fallback is for a *failed* read
+ * only: an empty result is a legitimate state (every project unpublished or
+ * deleted) and must render as empty.
  */
 export async function getProjects(): Promise<Project[]> {
   try {
@@ -59,9 +60,10 @@ export async function getProjects(): Promise<Project[]> {
       }),
     );
 
-    if (rows.length === 0) {
-      throw new Error("No projects returned from the database");
-    }
+    // No empty-result check here on purpose. Throwing when the table held zero
+    // published rows dropped the request into the catch block below, so
+    // unpublishing or deleting every project made the seed projects reappear
+    // on the public site with no way to get rid of them.
 
     // The DB column is DateTime; the UI works in epoch milliseconds.
     return rows.map((row) => ({

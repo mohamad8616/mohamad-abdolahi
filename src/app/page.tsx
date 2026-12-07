@@ -7,6 +7,12 @@ import { getProjects } from "@/server/queries/projects";
 import { getPageContent } from "@/server/queries/content";
 import { getOfferCards } from "@/server/queries/collections";
 
+// Rendered per request. This route reads the database but uses no dynamic API,
+// so without this it was prerendered at build time — and when the database was
+// unreachable during the build, the registry defaults were baked into the HTML
+// and served until the next dashboard save.
+export const dynamic = "force-dynamic";
+
 // Server Component: content and projects are read during render, so the client
 // never fetches and the page has content on first paint.
 async function Page() {
